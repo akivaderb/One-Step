@@ -40,8 +40,7 @@ function Today({ s }: { s: AppState }) {
   const resting = habits.filter((h) => !isScheduled(h, t));
   const goals = activeGoals(s);
   const { done, total } = dayStats(s, t);
-  const hour = new Date().getHours();
-  const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const hello = "hello Akiva";
   const q = focusQuarter(goals, quarterOf(t));
   const risks = goals.reduce((n, g) => n + (g.plans[q]?.risks.length ?? 0), 0);
   const [down, setDown] = useState(false);
