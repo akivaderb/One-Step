@@ -1,12 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 
-import { categoryLabel, STATUSES } from "@/components/app/bits";
+import { DIFFICULTIES, categoryLabel, STATUSES } from "@/components/app/bits";
 import { Loading, PageHead, Shell } from "@/components/app/shell";
 import { Button } from "@/components/ui/button";
-import { planKey } from "@/lib/stats";
-import { activeGoals, MAX_GOALS, useApp, type AppState } from "@/lib/store";
+import { planKey, weekReport } from "@/lib/stats";
+import { activeGoals, MAX_GOALS, useApp, type AppState, type Goal } from "@/lib/store";
 import { quarterLabel, quarterOf, today } from "@/lib/time";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/goals/")({
   head: () => ({
@@ -33,10 +34,105 @@ function GoalsPage() {
   return <Shell>{ready ? <Goals s={s} /> : <Loading />}</Shell>;
 }
 
+const GLOW: Record<Goal["category"], string> = {
+  personal: "bg-[radial-gradient(circle,var(--accent),transparent_65%)]",
+  business: "bg-[radial-gradient(circle,var(--secondary),transparent_65%)]",
+  educational: "bg-[radial-gradient(circle,var(--sand),transparent_65%)]",
+};
+
+/** One goal as a card: what it is, why it matters, how it will feel, and how this week is going. */
+function GoalCard({ s, g }: { s: AppState; g: Goal }) {
+  const t = today();
+  const key = planKey(g, quarterOf(t));
+  const plan = key ? g.plans[key] : undefined;
+  const ids = new Set(plan?.risks.flatMap((r) => r.habitIds) ?? []);
+  const rows = weekReport(s, t, 7).filter((r) => ids.has(r.habit.id));
+  const chances = rows.reduce(
+    (n, r) => n + r.days.filter((d) => d.state !== "none" && d.state !== "off").length,
+    0,
+  );
+  const kept = rows.reduce((n, r) => n + r.kept, 0);
+  const pct = chances ? Math.round((kept / chances) * 100) : 0;
+  const status = STATUSES.find((x) => x.value === plan?.status)?.label;
+  const difficulty = DIFFICULTIES.find((d) => d.value === g.difficulty)?.label;
+
+  return (
+    <Link
+      to="/goals/$id"
+      params={{ id: g.id }}
+      className="group relative block overflow-hidden rounded-3xl border border-border bg-card p-6 transition-shadow hover:shadow-[0_12px_40px_-18px_oklch(0.4_0.06_200/0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:p-9"
+    >
+      <div
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute -right-20 -top-24 size-80 rounded-full opacity-80",
+          GLOW[g.category],
+        )}
+      />
+      <div className="relative">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="rounded-full bg-secondary px-3 py-1 text-secondary-foreground">
+            {categoryLabel(g.category)}
+          </span>
+          {difficulty && <span className="text-muted-foreground">{difficulty}</span>}
+          <span className="text-muted-foreground">· {g.year}</span>
+          {status && (
+            <span className="ml-auto rounded-full border border-border px-3 py-1 text-muted-foreground">
+              {status}
+            </span>
+          )}
+        </div>
+
+        <h2 className="mt-5 max-w-2xl font-display text-4xl font-semibold leading-[1.08] tracking-tight transition-colors group-hover:text-primary md:text-5xl">
+          {g.title}
+        </h2>
+
+        <div className="mt-8 grid gap-8 md:grid-cols-2 md:gap-12">
+          <div>
+            <h3 className="text-sm font-medium text-muted-foreground">Why I’m doing this</h3>
+            <p className="mt-2 line-clamp-4 text-[1.0625rem] leading-relaxed">{g.why}</p>
+          </div>
+          <div>
+            <h3 className="text-sm font-medium text-muted-foreground">How I’ll feel</h3>
+            <p className="mt-2 line-clamp-4 font-display text-2xl italic leading-snug text-secondary-foreground">
+              {g.meaning}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-8 grid gap-5 border-t border-border pt-6 md:grid-cols-[1fr_auto] md:items-end md:gap-12">
+          <div>
+            <p className="text-sm text-muted-foreground">
+              {key ? quarterLabel(key) : "This quarter"}, on track means
+            </p>
+            <p className="mt-1">{plan?.target || "No target set yet."}</p>
+          </div>
+          <div className="md:w-64">
+            <p className="flex justify-between gap-4 text-sm text-muted-foreground">
+              <span>
+                {ids.size} {ids.size === 1 ? "habit" : "habits"} protecting it
+              </span>
+              <span>{chances ? `${kept} of ${chances} this week` : "Starts soon"}</span>
+            </p>
+            <div
+              className="mt-2 h-2 overflow-hidden rounded-full bg-primary/12"
+              role="img"
+              aria-label={
+                chances ? `${kept} of ${chances} habit days kept this week` : "No habit days yet"
+              }
+            >
+              <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
 function Goals({ s }: { s: AppState }) {
   const goals = activeGoals(s);
   const full = goals.length >= MAX_GOALS;
-  const q = quarterOf(today());
   const archived = s.goals.filter((g) => g.archived);
   return (
     <div>
@@ -61,43 +157,12 @@ function Goals({ s }: { s: AppState }) {
           No goals yet. Your first one takes about two minutes, one step at a time.
         </p>
       ) : (
-        <ul className="divide-y divide-border border-y border-border">
-          {goals.map((g) => {
-            const key = planKey(g, q);
-            const plan = key ? g.plans[key] : undefined;
-            const habitCount = new Set(plan?.risks.flatMap((r) => r.habitIds) ?? []).size;
-            const status = key
-              ? STATUSES.find((x) => x.value === g.plans[key]?.status)?.label
-              : undefined;
-            return (
-              <li key={g.id}>
-                <Link
-                  to="/goals/$id"
-                  params={{ id: g.id }}
-                  className="group grid gap-2 py-7 md:grid-cols-[1fr_auto] md:items-baseline md:gap-8"
-                >
-                  <div>
-                    <p className="text-sm text-muted-foreground">
-                      {categoryLabel(g.category)} · {g.year}
-                    </p>
-                    <h2 className="mt-1 font-display text-3xl font-semibold leading-tight group-hover:text-primary">
-                      {g.title}
-                    </h2>
-                    {plan?.target ? (
-                      <p className="mt-2 max-w-xl text-muted-foreground">
-                        {key ? quarterLabel(key) : ""} target: {plan.target}
-                      </p>
-                    ) : null}
-                  </div>
-                  <p className="text-sm text-muted-foreground md:text-right">
-                    {plan?.risks.length ?? 0} {(plan?.risks.length ?? 0) === 1 ? "risk" : "risks"} ·{" "}
-                    {habitCount} {habitCount === 1 ? "habit" : "habits"}
-                    {status ? ` · ${status}` : ""}
-                  </p>
-                </Link>
-              </li>
-            );
-          })}
+        <ul className="space-y-6">
+          {goals.map((g) => (
+            <li key={g.id}>
+              <GoalCard s={s} g={g} />
+            </li>
+          ))}
         </ul>
       )}
 
