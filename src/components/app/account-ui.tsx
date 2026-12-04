@@ -71,7 +71,7 @@ export function SaveNote() {
     return (
       <span>
         Saved on this device.{" "}
-        <Link to="/account" className="underline underline-offset-4 hover:text-foreground">
+        <Link to="/account" reloadDocument className="underline underline-offset-4 hover:text-foreground">
           Sign in to keep it safe
         </Link>
       </span>
@@ -88,7 +88,7 @@ export function SaveNote() {
   return (
     <span>
       <span role="status">{text}</span>{" "}
-      <Link to="/account" className="underline underline-offset-4 hover:text-foreground">
+      <Link to="/account" reloadDocument className="underline underline-offset-4 hover:text-foreground">
         Account
       </Link>
     </span>
@@ -100,6 +100,7 @@ export function AccountLink() {
   return (
     <Link
       to="/account"
+      reloadDocument
       aria-label={a.user ? `Account, ${a.user.email}` : "Sign in"}
       className="grid size-10 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
       activeProps={{ className: "bg-secondary text-secondary-foreground" }}

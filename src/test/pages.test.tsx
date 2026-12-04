@@ -14,6 +14,8 @@ describe("App pages", () => {
     ["/goals/abc123", "/goals/$id"],
     ["/habits", "/habits"],
     ["/review", "/review"],
+    ["/account", "/account"],
+    ["/reset-password", "/reset-password"],
   ])("matches %s", (href, id) => {
     const last = router.matchRoutes(href).at(-1);
     expect(last?.routeId).not.toBe(rootRouteId);

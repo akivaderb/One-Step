@@ -281,7 +281,7 @@ function SaveNudge() {
       </p>
       <div className="flex items-center gap-2">
         <Button asChild className="rounded-full">
-          <Link to="/account">Create account</Link>
+          <Link to="/account" reloadDocument>Create account</Link>
         </Button>
         <Button
           variant="ghost"
