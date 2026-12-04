@@ -9,6 +9,7 @@ import {
   NativeSelect,
   Pills,
   STATUSES,
+  SchedulePicker,
   categoryLabel,
   fieldClass,
 } from "@/components/app/bits";
@@ -18,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { keptInQuarter, planKey } from "@/lib/stats";
 import { ConfirmDelete } from "@/components/app/confirm";
+import { ALL_DAYS } from "@/lib/schedule";
 import { habitExample } from "@/lib/suggest";
 import {
   MAX_HABITS,
@@ -330,6 +332,7 @@ function RiskRow({
 }) {
   const [t, setT] = useState("");
   const [sm, setSm] = useState("");
+  const [days, setDays] = useState<number[]>(ALL_DAYS);
   const risk = goal.plans[q]?.risks.find((r) => r.id === riskId);
   if (!risk) return null;
   const habits = activeHabits(s);
@@ -338,7 +341,7 @@ function RiskRow({
 
   const add = () => {
     if (!t.trim() || !sm.trim()) return;
-    if (!addHabitToRisk(goal.id, q, riskId, t, sm)) {
+    if (!addHabitToRisk(goal.id, q, riskId, t, sm, days)) {
       onNote(
         `You’re tracking ${MAX_HABITS} habits. Reuse one you already have, or stop one on the Habits page.`,
       );
@@ -347,6 +350,7 @@ function RiskRow({
     onNote("");
     setT("");
     setSm("");
+    setDays(ALL_DAYS);
   };
 
   return (
@@ -423,6 +427,7 @@ function RiskRow({
           onChange={(e) => setSm(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
         />
+        <SchedulePicker value={days} onChange={setDays} />
         <Button
           variant="secondary"
           onClick={add}

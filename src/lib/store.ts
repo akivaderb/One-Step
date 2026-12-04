@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { ALL_DAYS } from "./schedule";
 import { today, defaultPlanningQuarter } from "./time";
 
 export type Category = "personal" | "business" | "educational";
@@ -23,7 +24,15 @@ export type Goal = {
   decisions: Record<string, Decision>;
 };
 
-export type Habit = { id: string; name: string; small: string; active: boolean; created: string };
+export type Habit = {
+  id: string;
+  name: string;
+  small: string;
+  active: boolean;
+  created: string;
+  /** Days of the week it applies (0 = Sunday). Missing means every day. */
+  days?: number[];
+};
 
 export type Draft = {
   category: Category | "";
@@ -207,11 +216,18 @@ export function toggleHabit(habitId: string, date: string, mode: "done" | "small
   });
 }
 
-export function addHabit(name: string, small = ""): Habit | null {
+export function addHabit(name: string, small = "", days: number[] = ALL_DAYS): Habit | null {
   let made: Habit | null = null;
   update((d) => {
     if (d.habits.filter((h) => h.active).length >= MAX_HABITS) return;
-    made = { id: newId(), name: name.trim(), small: small.trim(), active: true, created: today() };
+    made = {
+      id: newId(),
+      name: name.trim(),
+      small: small.trim(),
+      active: true,
+      created: today(),
+      days,
+    };
     d.habits.push(made);
   });
   return made;
@@ -277,6 +293,7 @@ export function addHabitToRisk(
   riskId: string,
   name: string,
   small: string,
+  days: number[] = ALL_DAYS,
 ): boolean {
   let ok = true;
   update((d) => {
@@ -290,6 +307,7 @@ export function addHabitToRisk(
       small: small.trim(),
       active: true,
       created: today(),
+      days,
     };
     d.habits.push(h);
     d.goals

@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { dayPercent, habitsForGoal, toughestWeekday, weekReport, weeklySeries } from "./stats";
+import { isScheduled, scheduleLabel } from "./schedule";
+import {
+  dayPercent,
+  dayStats,
+  habitsForGoal,
+  toughestWeekday,
+  weekReport,
+  weeklySeries,
+} from "./stats";
 import { suggestHabits, suggestRisks } from "./suggest";
 import { firstOpenStep, stepProblem } from "./validate";
 import {
@@ -224,5 +232,47 @@ describe("wizard rules and suggestions", () => {
     });
     expect(money.join(" ")).toMatch(/spend|bill/i);
     expect(suggestHabits("I’m too tired after work")[0]!.name).toMatch(/sleep/i);
+  });
+});
+
+describe("habit schedules", () => {
+  const h = {
+    id: "w",
+    name: "I will plan the day",
+    small: "Write one task",
+    active: true,
+    created: "2027-01-01",
+    days: [1, 2, 3, 4, 5],
+  };
+  it("only counts a weekday habit on weekdays", () => {
+    const state: store.AppState = { goals: [], habits: [h], log: {}, weeks: {}, draft: null };
+    expect(dayStats(state, "2027-02-08")).toEqual({ done: 0, total: 1 }); // Monday
+    expect(dayStats(state, "2027-02-07")).toEqual({ done: 0, total: 0 }); // Sunday
+  });
+  it("shows weekend days as off and does not count them as skipped or as a missed pair", () => {
+    const state: store.AppState = {
+      goals: [],
+      habits: [h],
+      log: { "2027-02-05": { w: "done" }, "2027-02-08": { w: "done" } },
+      weeks: {},
+      draft: null,
+    };
+    const r = weekReport(state, "2027-02-10", 7)[0]!; // Thu Feb 4 .. Wed Feb 10
+    expect(r.days.map((d) => d.state)).toEqual([
+      "skipped",
+      "done",
+      "off",
+      "off",
+      "done",
+      "skipped",
+      "open",
+    ]);
+    expect(r.skipped).toEqual(["2027-02-04", "2027-02-09"]);
+    expect(r.missedTwice).toBe(false);
+  });
+  it("labels schedules in words and treats old habits as every day", () => {
+    expect(scheduleLabel([1, 2, 3, 4, 5])).toBe("Weekdays");
+    expect(scheduleLabel([1, 3, 5])).toBe("Mon, Wed, Fri");
+    expect(isScheduled({}, "2027-02-07")).toBe(true);
   });
 });

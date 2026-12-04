@@ -135,7 +135,10 @@ const DAY_NAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 function WeekReport({ s }: { s: AppState }) {
   const t = today();
   const rows = weekReport(s, t, 7);
-  const chances = rows.reduce((n, r) => n + r.days.filter((d) => d.state !== "none").length, 0);
+  const chances = rows.reduce(
+    (n, r) => n + r.days.filter((d) => d.state !== "none" && d.state !== "off").length,
+    0,
+  );
   const kept = rows.reduce((n, r) => n + r.kept, 0);
   const tiny = rows.reduce((n, r) => n + r.smallDays, 0);
   const tough = toughestWeekday(s, t, 8);
@@ -176,7 +179,8 @@ function WeekReport({ s }: { s: AppState }) {
             <div>
               <h3 className="font-display text-2xl font-semibold leading-tight">{r.habit.name}</h3>
               <p className="mt-1 text-muted-foreground">
-                {r.kept} of {r.days.filter((d) => d.state !== "none").length} days
+                {r.kept} of {r.days.filter((d) => d.state !== "none" && d.state !== "off").length}{" "}
+                days
                 {r.smallDays > 0 && ` · ${r.smallDays} tiny`}
               </p>
               {r.skipped.length > 0 && (
@@ -201,6 +205,7 @@ function WeekReport({ s }: { s: AppState }) {
                       d.state === "skipped" && "bg-sand",
                       d.state === "open" && "border border-dashed border-primary/50",
                       d.state === "none" && "opacity-0",
+                      d.state === "off" && "border border-dashed border-primary/25",
                     )}
                   >
                     {d.state === "small" && <span className="size-2 rounded-full bg-primary" />}
@@ -213,6 +218,7 @@ function WeekReport({ s }: { s: AppState }) {
                           skipped: "skipped",
                           open: "today",
                           none: "not started",
+                          off: "not scheduled",
                         }[d.state]
                       }
                     </span>

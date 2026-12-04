@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { fieldClass } from "@/components/app/bits";
+import { SchedulePicker, fieldClass } from "@/components/app/bits";
 import { ConfirmDelete } from "@/components/app/confirm";
 import { Loading, PageHead, Shell } from "@/components/app/shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ALL_DAYS, daysOf, isScheduled, scheduleLabel } from "@/lib/schedule";
 import { isDone, protects } from "@/lib/stats";
 import {
   MAX_HABITS,
@@ -40,12 +41,14 @@ function Habits({ s }: { s: AppState }) {
   const full = active.length >= MAX_HABITS;
   const [name, setName] = useState("");
   const [small, setSmall] = useState("");
+  const [days, setDays] = useState<number[]>(ALL_DAYS);
 
   const add = () => {
     if (!name.trim() || !small.trim() || full) return;
-    addHabit(name, small);
+    addHabit(name, small, days);
     setName("");
     setSmall("");
+    setDays(ALL_DAYS);
   };
 
   return (
@@ -89,6 +92,9 @@ function Habits({ s }: { s: AppState }) {
           >
             Add habit
           </Button>
+          <div className="md:col-span-3">
+            <SchedulePicker value={days} onChange={setDays} />
+          </div>
         </div>
       )}
 
@@ -162,6 +168,10 @@ function HabitRow({ s, h }: { s: AppState; h: Habit }) {
               className={fieldClass + " h-11"}
               onChange={(e) => updateHabit(h.id, (x) => void (x.small = e.target.value))}
             />
+            <SchedulePicker
+              value={daysOf(h)}
+              onChange={(d) => updateHabit(h.id, (x) => void (x.days = d))}
+            />
             <Button
               variant="secondary"
               size="sm"
@@ -179,6 +189,7 @@ function HabitRow({ s, h }: { s: AppState; h: Habit }) {
                 ? `When I’m down: ${h.small}`
                 : "No small version yet. Edit to add one."}
             </p>
+            <p className="mt-1 text-sm text-muted-foreground">{scheduleLabel(daysOf(h))}</p>
             <p className="mt-3 text-sm text-muted-foreground">
               {covers.length
                 ? "Protects: " + covers.map((c) => `${c.risk} (${c.goal.title})`).join("; ")
@@ -228,7 +239,11 @@ function HabitRow({ s, h }: { s: AppState; h: Habit }) {
               key={d}
               className={
                 "size-[0.7rem] rounded-full " +
-                (isDone(s, h.id, d) ? "bg-primary" : "bg-primary/12")
+                (isDone(s, h.id, d)
+                  ? "bg-primary"
+                  : isScheduled(h, d)
+                    ? "bg-primary/12"
+                    : "border border-dashed border-primary/25")
               }
             />
           ))}

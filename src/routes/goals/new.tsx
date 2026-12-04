@@ -9,6 +9,7 @@ import {
   Field,
   NativeSelect,
   Pills,
+  SchedulePicker,
   fieldClass,
 } from "@/components/app/bits";
 import { Wordmark } from "@/components/app/shell";
@@ -31,6 +32,7 @@ import {
   type Draft,
   type Habit,
 } from "@/lib/store";
+import { ALL_DAYS, daysOf, scheduleLabel } from "@/lib/schedule";
 import {
   goalPlaceholder,
   habitExample,
@@ -454,6 +456,7 @@ function StepRisks({ draft }: { draft: Draft }) {
 
 function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
   const [text, setText] = useState<Record<string, string>>({});
+  const [days, setDays] = useState<Record<string, number[]>>({});
   const [full, setFull] = useState(false);
   const pool: Habit[] = [...activeHabits(s), ...draft.newHabits];
   const nameOf = (id: string) => pool.find((h) => h.id === id)?.name ?? "";
@@ -467,7 +470,14 @@ function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
     const t = (text[riskId] ?? "").trim();
     if (!t) return;
     if (pool.length >= MAX_HABITS) return setFull(true);
-    const h: Habit = { id: newId(), name: t, small: "", active: true, created: today() };
+    const h: Habit = {
+      id: newId(),
+      name: t,
+      small: "",
+      active: true,
+      created: today(),
+      days: days[riskId] ?? ALL_DAYS,
+    };
     patchDraft({
       newHabits: [...draft.newHabits, h],
       risks: draft.risks.map((r) =>
@@ -499,6 +509,9 @@ function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
                     className="inline-flex items-center gap-1 rounded-full bg-secondary py-1.5 pl-4 pr-2 text-secondary-foreground"
                   >
                     {nameOf(id)}
+                    <span className="text-sm text-muted-foreground">
+                      {scheduleLabel(daysOf(pool.find((h) => h.id === id) ?? {}))}
+                    </span>
                     <button
                       type="button"
                       aria-label={`Remove habit: ${nameOf(id)}`}
@@ -511,23 +524,29 @@ function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
                 ))}
               </ul>
             )}
-            <div className="flex gap-3">
-              <Input
-                value={text[r.id] ?? ""}
-                aria-label={`New habit for: ${r.text}`}
-                placeholder={example.name}
-                className={fieldClass + " h-12"}
-                onChange={(e) => setText({ ...text, [r.id]: e.target.value })}
-                onKeyDown={(e) => e.key === "Enter" && add(r.id)}
+            <div className="space-y-3">
+              <SchedulePicker
+                value={days[r.id] ?? ALL_DAYS}
+                onChange={(d) => setDays({ ...days, [r.id]: d })}
               />
-              <Button
-                variant="secondary"
-                disabled={!(text[r.id] ?? "").trim()}
-                onClick={() => add(r.id)}
-                className="h-12 rounded-xl px-6"
-              >
-                Add habit
-              </Button>
+              <div className="flex gap-3">
+                <Input
+                  value={text[r.id] ?? ""}
+                  aria-label={`New habit for: ${r.text}`}
+                  placeholder={example.name}
+                  className={fieldClass + " h-12"}
+                  onChange={(e) => setText({ ...text, [r.id]: e.target.value })}
+                  onKeyDown={(e) => e.key === "Enter" && add(r.id)}
+                />
+                <Button
+                  variant="secondary"
+                  disabled={!(text[r.id] ?? "").trim()}
+                  onClick={() => add(r.id)}
+                  className="h-12 rounded-xl px-6"
+                >
+                  Add habit
+                </Button>
+              </div>
             </div>
             {reusable.length > 0 && (
               <NativeSelect
@@ -621,7 +640,10 @@ function StepBegin({ s, draft }: { s: AppState; draft: Draft }) {
                 .filter((h): h is Habit => Boolean(h))
                 .map((h) => (
                   <li key={h.id}>
-                    {h.name}
+                    {h.name}{" "}
+                    <span className="text-sm text-muted-foreground">
+                      ({scheduleLabel(daysOf(h))})
+                    </span>
                     <span className="block text-sm text-muted-foreground">
                       When I’m down: {h.small}
                     </span>

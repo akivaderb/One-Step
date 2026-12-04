@@ -7,6 +7,7 @@ import { DayRing, Panel } from "@/components/app/bits";
 import { Rhythm } from "@/components/app/rhythm";
 import { Loading, Shell } from "@/components/app/shell";
 import { Button } from "@/components/ui/button";
+import { isScheduled } from "@/lib/schedule";
 import { dayStats, focusQuarter, isDone, weekReport } from "@/lib/stats";
 import { activeGoals, activeHabits, toggleHabit, useApp, type AppState } from "@/lib/store";
 import { addDays, quarterLabel, quarterOf, today } from "@/lib/time";
@@ -31,6 +32,8 @@ function Today({ s }: { s: AppState }) {
   const t = today();
   const y = addDays(t, -1);
   const habits = activeHabits(s);
+  const todays = habits.filter((h) => isScheduled(h, t));
+  const resting = habits.filter((h) => !isScheduled(h, t));
   const goals = activeGoals(s);
   const { done, total } = dayStats(s, t);
   const hour = new Date().getHours();
@@ -40,7 +43,10 @@ function Today({ s }: { s: AppState }) {
   const [down, setDown] = useState(false);
   const week = weekReport(s, t, 7);
   const weekKept = week.reduce((n, w) => n + w.kept, 0);
-  const weekChances = week.reduce((n, w) => n + w.days.filter((d) => d.state !== "none").length, 0);
+  const weekChances = week.reduce(
+    (n, w) => n + w.days.filter((d) => d.state !== "none" && d.state !== "off").length,
+    0,
+  );
 
   return (
     <div className="space-y-14">
@@ -116,9 +122,9 @@ function Today({ s }: { s: AppState }) {
             </p>
           ) : (
             <ul className="space-y-3">
-              {habits.map((h) => {
+              {todays.map((h) => {
                 const st = s.log[t]?.[h.id];
-                const slipped = !st && h.created <= y && !isDone(s, h.id, y);
+                const slipped = !st && h.created <= y && isScheduled(h, y) && !isDone(s, h.id, y);
                 return (
                   <li
                     key={h.id}
@@ -188,6 +194,16 @@ function Today({ s }: { s: AppState }) {
                 );
               })}
             </ul>
+          )}
+          {habits.length > 0 && todays.length === 0 && (
+            <p className="font-display text-2xl text-secondary-foreground">
+              Nothing is scheduled today. Rest well.
+            </p>
+          )}
+          {resting.length > 0 && (
+            <p className="mt-6 text-sm text-muted-foreground">
+              Not today: {resting.map((h) => h.name).join(" · ")}
+            </p>
           )}
           {total > 0 && done === total && (
             <p className="mt-6 font-display text-2xl text-secondary-foreground">

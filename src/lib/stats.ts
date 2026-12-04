@@ -1,8 +1,9 @@
+import { isScheduled } from "./schedule";
 import type { AppState, Goal, Habit } from "./store";
 import { addDays, parseDate, quarterRange, shortDate, today, weekStart } from "./time";
 
 export function dayStats(s: AppState, date: string): { done: number; total: number } {
-  const habits = s.habits.filter((h) => h.active && h.created <= date);
+  const habits = s.habits.filter((h) => h.active && h.created <= date && isScheduled(h, date));
   const log = s.log[date] ?? {};
   return { done: habits.filter((h) => log[h.id] !== undefined).length, total: habits.length };
 }
@@ -81,7 +82,7 @@ export function focusQuarter(goals: Goal[], current: string): string {
   return keys.filter((k) => k > current).sort()[0] ?? current;
 }
 
-export type DayState = "done" | "small" | "skipped" | "open" | "none";
+export type DayState = "done" | "small" | "skipped" | "open" | "none" | "off";
 
 export type HabitWeek = {
   habit: Habit;
@@ -108,6 +109,7 @@ export function weekReport(s: AppState, end: string = today(), n = 7): HabitWeek
         if (logged === "done") state = "done";
         else if (logged === "small") state = "small";
         else if (habit.created > date) state = "none";
+        else if (!isScheduled(habit, date)) state = "off";
         else if (date === end) state = "open";
         else state = "skipped";
         return { date, state };
@@ -115,8 +117,10 @@ export function weekReport(s: AppState, end: string = today(), n = 7): HabitWeek
       const kept = days.filter((d) => d.state === "done" || d.state === "small").length;
       const smallDays = days.filter((d) => d.state === "small").length;
       const skipped = days.filter((d) => d.state === "skipped").map((d) => d.date);
-      const missedTwice = days.some(
-        (d, i) => d.state === "skipped" && days[i + 1]?.state === "skipped",
+      // "Twice in a row" means two scheduled days in a row, so a weekend off doesn't hide or fake it.
+      const planned = days.filter((d) => d.state !== "off" && d.state !== "none");
+      const missedTwice = planned.some(
+        (d, i) => d.state === "skipped" && planned[i + 1]?.state === "skipped",
       );
       return { habit, days, kept, smallDays, skipped, missedTwice };
     });
@@ -133,7 +137,7 @@ export function toughestWeekday(
     const date = addDays(end, -i);
     if (date === end) continue; // today isn't over
     for (const h of s.habits) {
-      if (!h.active || h.created > date) continue;
+      if (!h.active || h.created > date || !isScheduled(h, date)) continue;
       const t = tally[weekday(date)];
       if (!t) continue;
       t.chances++;

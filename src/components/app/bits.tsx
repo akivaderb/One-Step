@@ -1,7 +1,8 @@
-import type { ReactNode, SelectHTMLAttributes } from "react";
+import { useState, type ReactNode, type SelectHTMLAttributes } from "react";
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Label } from "@/components/ui/label";
+import { ALL_DAYS, WEEKDAYS, WEEKENDS, dayNames, scheduleLabel } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import type { Category, Decision, Difficulty, Status } from "@/lib/store";
 
@@ -158,5 +159,72 @@ export function DayRing({ done, total }: { done: number; total: number }) {
         {total ? `of ${total} today` : "no habits yet"}
       </text>
     </svg>
+  );
+}
+
+/** Which days a habit applies: quick presets, or pick the days one by one. */
+export function SchedulePicker({
+  value,
+  onChange,
+  label = "Which days?",
+}: {
+  value: number[];
+  onChange: (days: number[]) => void;
+  label?: string;
+}) {
+  const [custom, setCustom] = useState(false);
+  const preset =
+    scheduleLabel(value) === "Every day"
+      ? "all"
+      : scheduleLabel(value) === "Weekdays"
+        ? "weekdays"
+        : scheduleLabel(value) === "Weekends"
+          ? "weekends"
+          : "custom";
+  const showDays = custom || preset === "custom";
+  const toggle = (d: number) => {
+    const next = value.includes(d) ? value.filter((x) => x !== d) : [...value, d];
+    if (next.length > 0) onChange(next.sort((a, b) => a - b));
+  };
+  return (
+    <div className="space-y-3">
+      <p className="text-sm font-medium">{label}</p>
+      <Pills
+        label={label}
+        value={showDays ? "custom" : preset}
+        options={[
+          { value: "all", label: "Every day" },
+          { value: "weekdays", label: "Weekdays" },
+          { value: "weekends", label: "Weekends" },
+          { value: "custom", label: "Pick days" },
+        ]}
+        onChange={(v) => {
+          setCustom(v === "custom");
+          if (v === "all") onChange(ALL_DAYS);
+          if (v === "weekdays") onChange(WEEKDAYS);
+          if (v === "weekends") onChange(WEEKENDS);
+        }}
+      />
+      {showDays && (
+        <div role="group" aria-label="Days of the week" className="flex flex-wrap gap-2">
+          {dayNames.map((name, d) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={value.includes(d)}
+              onClick={() => toggle(d)}
+              className={cn(
+                "h-10 min-w-12 rounded-full border px-3 text-sm transition-colors",
+                value.includes(d)
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-input bg-card hover:bg-secondary",
+              )}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
