@@ -634,7 +634,7 @@ function StepDown({ s, draft, showErrors }: { s: AppState; draft: Draft; showErr
             <Input
               id={`down-${h.id}`}
               value={h.small}
-              placeholder={example.small}
+              placeholder={`e.g. ${example.small}`}
               required
               aria-invalid={invalid}
               aria-describedby={invalid ? `down-error-${h.id}` : undefined}
@@ -645,8 +645,8 @@ function StepDown({ s, draft, showErrors }: { s: AppState; draft: Draft; showErr
               }}
             />
             {invalid && (
-              <p id={`down-error-${h.id}`} className="text-sm text-muted-foreground">
-                Write the smallest version of this habit you would still do.
+              <p id={`down-error-${h.id}`} className="text-sm font-medium text-destructive">
+                This is still empty. The grey text is only an example; type your own answer.
               </p>
             )}
           </section>

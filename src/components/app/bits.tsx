@@ -109,7 +109,7 @@ export function NativeSelect({ className, ...props }: SelectHTMLAttributes<HTMLS
 }
 
 export const fieldClass =
-  "rounded-xl border-input bg-card text-base shadow-none focus-visible:ring-2 focus-visible:ring-ring/30 md:text-base";
+  "rounded-xl border-input bg-card text-base shadow-none placeholder:italic placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-2 aria-invalid:border-destructive md:text-base";
 
 /** Soft panel used for the few grouped surfaces. */
 export function Panel({ className, children }: { className?: string; children: ReactNode }) {
