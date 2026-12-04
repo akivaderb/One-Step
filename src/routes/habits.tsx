@@ -76,7 +76,7 @@ function Habits({ s }: { s: AppState }) {
           <Input
             value={name}
             aria-label="New habit"
-            placeholder="I will sleep 8 hours"
+            placeholder="e.g. I will sleep 8 hours"
             className={fieldClass + " h-12"}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && add()}

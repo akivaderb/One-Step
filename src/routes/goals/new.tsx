@@ -567,7 +567,7 @@ function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
                 <Input
                   value={text[r.id] ?? ""}
                   aria-label={`New habit for: ${r.text}`}
-                  placeholder={example.name}
+                  placeholder={`e.g. ${example.name}`}
                   className={fieldClass + " h-12"}
                   onChange={(e) => setText({ ...text, [r.id]: e.target.value })}
                   onKeyDown={(e) => e.key === "Enter" && add(r.id)}

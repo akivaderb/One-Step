@@ -451,14 +451,14 @@ function RiskRow({
         <Input
           value={t}
           aria-label={`New habit for: ${risk.text}`}
-          placeholder={habitExample(risk.text, goal.title).name}
+          placeholder={"e.g. " + habitExample(risk.text, goal.title).name}
           className={fieldClass + " h-12"}
           onChange={(e) => setT(e.target.value)}
         />
         <Input
           value={sm}
           aria-label={`When you’re down, for the new habit on: ${risk.text}`}
-          placeholder={"When I’m down: " + habitExample(risk.text, goal.title).small}
+          placeholder={"When I’m down, e.g. " + habitExample(risk.text, goal.title).small}
           className={fieldClass + " h-12"}
           onChange={(e) => setSm(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
