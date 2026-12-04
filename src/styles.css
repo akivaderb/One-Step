@@ -226,12 +226,185 @@
   animation: breathe-out 10s ease-in-out infinite;
 }
 
+/* ---- Playful motion. Every piece is decoration or feedback for something the person did, and
+   all of it is switched off under prefers-reduced-motion at the bottom of this file. ---- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+  }
+  55% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(24px, -18px, 0) scale(1.06);
+  }
+}
+@keyframes blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 oklch(0.45 0.07 200 / 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 14px oklch(0.45 0.07 200 / 0);
+  }
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes wave {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  15% {
+    transform: rotate(16deg);
+  }
+  30% {
+    transform: rotate(-8deg);
+  }
+  45% {
+    transform: rotate(12deg);
+  }
+}
+
+.rise {
+  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+.pop {
+  animation: pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.bob {
+  animation: bob 5s ease-in-out infinite;
+}
+.sway {
+  animation: sway 4.5s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+.drift {
+  animation: drift 18s ease-in-out infinite;
+}
+.blink {
+  animation: blink 5.5s infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.grow-x {
+  animation: grow-x 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  transform-origin: left;
+}
+.glow {
+  animation: glow 2.4s ease-out infinite;
+}
+.twinkle {
+  animation: twinkle 2.6s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 0.45s);
+}
+.wave {
+  animation: wave 2.8s ease-in-out 0.6s 1 both;
+  transform-origin: 70% 70%;
+  display: inline-block;
+}
+.lift {
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.35s;
+}
+.lift:hover {
+  transform: translateY(-4px);
+}
+button:not(:disabled):active,
+a.press:active {
+  transform: scale(0.97);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+  .rise,
+  .pop,
+  .bob,
+  .sway,
+  .drift,
+  .blink,
+  .grow-x,
+  .glow,
+  .twinkle,
+  .wave {
+    animation: none !important;
+  }
+  .lift:hover,
+  button:not(:disabled):active,
+  a.press:active {
+    transform: none;
   }
   .breathe-orb {
     animation: none;

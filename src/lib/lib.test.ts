@@ -26,6 +26,7 @@ import {
   ensureDraft,
 } from "./store";
 import * as store from "./store";
+import * as streak from "./streaks";
 import {
   addDays,
   defaultPlanningQuarter,
@@ -287,5 +288,58 @@ describe("quarter plans", () => {
     expect(Object.keys(snap().goals.find((g) => g.id === id)!.plans)).toEqual(["2027-Q1"]);
     store.deleteQuarterPlan(id, "2027-Q1");
     expect(Object.keys(snap().goals.find((g) => g.id === id)!.plans)).toEqual(["2027-Q1"]);
+  });
+});
+
+describe("streaks and wins", () => {
+  const mk = (
+    days: number[] | undefined,
+    log: Record<string, Record<string, "done" | "small">>,
+  ) => {
+    const h = {
+      id: "h",
+      name: "x",
+      small: "y",
+      active: true,
+      created: "2027-02-01",
+      ...(days ? { days } : {}),
+    };
+    return { h, state: { goals: [], habits: [h], log, weeks: {}, draft: null } as store.AppState };
+  };
+  it("counts a streak, and today being open does not break it", () => {
+    const { h, state } = mk(undefined, {
+      "2027-02-08": { h: "done" },
+      "2027-02-09": { h: "small" },
+    });
+    expect(streak.streakOf(state, h, "2027-02-10")).toBe(2);
+    expect(streak.streakOf(state, h, "2027-02-09")).toBe(2);
+  });
+  it("a missed day ends it", () => {
+    const { h, state } = mk(undefined, {
+      "2027-02-07": { h: "done" },
+      "2027-02-09": { h: "done" },
+    });
+    expect(streak.streakOf(state, h, "2027-02-10")).toBe(1);
+  });
+  it("skips days the habit isn't scheduled", () => {
+    // weekdays only: Fri Feb 5, Mon Feb 8 kept; the weekend between neither counts nor breaks
+    const { h, state } = mk([1, 2, 3, 4, 5], {
+      "2027-02-05": { h: "done" },
+      "2027-02-08": { h: "done" },
+    });
+    expect(streak.streakOf(state, h, "2027-02-08")).toBe(2);
+  });
+  it("finds the best streak and the plant stage", () => {
+    const log: Record<string, Record<string, "done">> = {};
+    for (const d of ["2027-02-02", "2027-02-03", "2027-02-04", "2027-02-06"])
+      log[d] = { h: "done" };
+    const { h, state } = mk(undefined, log);
+    expect(streak.bestStreak(state, h, "2027-02-10")).toBe(3);
+    expect([0, 1, 3, 7, 21].map(streak.plantStage)).toEqual([0, 1, 2, 3, 4]);
+  });
+  it("awards wins from the log, including bouncing back after a miss", () => {
+    const { state } = mk(undefined, { "2027-02-02": { h: "done" }, "2027-02-04": { h: "small" } });
+    const got = Object.fromEntries(streak.wins(state, "2027-02-10").map((w) => [w.id, w.earned]));
+    expect(got).toMatchObject({ first: true, tiny: true, bounce: true, three: false, week: false });
   });
 });

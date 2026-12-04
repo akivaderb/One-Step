@@ -1,7 +1,8 @@
-import { useState, type ReactNode, type SelectHTMLAttributes } from "react";
+import { useEffect, useState, type ReactNode, type SelectHTMLAttributes } from "react";
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Label } from "@/components/ui/label";
+import { useCounted } from "@/components/app/fx";
 import { ALL_DAYS, WEEKDAYS, WEEKENDS, dayNames, scheduleLabel } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import type { Category, Decision, Difficulty, Status } from "@/lib/store";
@@ -123,21 +124,43 @@ export function Panel({ className, children }: { className?: string; children: R
 export function DayRing({ done, total }: { done: number; total: number }) {
   const r = 54;
   const c = 2 * Math.PI * r;
-  const pct = total ? done / total : 0;
+  // Starts empty and fills on arrival, and again whenever a habit is kept.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => setArmed(true), []);
+  const pct = total && armed ? done / total : 0;
+  const shown = useCounted(done, 0);
+  const complete = total > 0 && done === total;
   return (
     <svg
       viewBox="0 0 128 128"
-      className="size-36 md:size-44"
+      className="size-36 overflow-visible md:size-44"
       role="img"
       aria-label={total ? `${done} of ${total} habits done today` : "No habits yet"}
     >
+      <defs>
+        <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#1d6068" />
+          <stop offset="100%" stopColor="#6fc1b6" />
+        </linearGradient>
+      </defs>
+      {complete && (
+        <circle
+          cx="64"
+          cy="64"
+          r={r}
+          fill="none"
+          className="glow stroke-primary/30"
+          strokeWidth="9"
+        />
+      )}
       <circle cx="64" cy="64" r={r} fill="none" className="stroke-primary/15" strokeWidth="9" />
       <circle
         cx="64"
         cy="64"
         r={r}
         fill="none"
-        className="stroke-primary transition-[stroke-dashoffset] duration-700 ease-out"
+        stroke="url(#ring)"
+        className="transition-[stroke-dashoffset] duration-1000 ease-[cubic-bezier(0.2,0.7,0.2,1)]"
         strokeWidth="9"
         strokeLinecap="round"
         strokeDasharray={c}
@@ -153,7 +176,7 @@ export function DayRing({ done, total }: { done: number; total: number }) {
         fontSize="38"
         fontWeight="600"
       >
-        {total ? done : "–"}
+        {total ? shown : "–"}
       </text>
       <text x="64" y="90" textAnchor="middle" className="fill-muted-foreground" fontSize="11">
         {total ? `of ${total} today` : "no habits yet"}

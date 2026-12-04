@@ -1,6 +1,6 @@
 // Suggestions that follow what the person wrote. This is plain keyword matching on their own
-// words and category, not a model: it can miss, so every suggestion is a tap-to-use chip and
-// nothing is added without a choice.
+// words and category, not a model: it can miss, so it only ever feeds grey example text and
+// nothing is added for the person.
 
 import type { Category, Draft } from "./store";
 

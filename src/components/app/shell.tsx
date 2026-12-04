@@ -37,7 +37,11 @@ export function Wordmark({ className = "" }: { className?: string }) {
 
 export function Shell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen pb-28 md:pb-16">
+    <div className="relative min-h-screen pb-28 md:pb-16">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="drift absolute -left-32 top-1/3 size-[26rem] rounded-full bg-[radial-gradient(circle,var(--accent),transparent_68%)] opacity-40" />
+        <div className="drift absolute -right-24 bottom-0 size-[30rem] rounded-full bg-[radial-gradient(circle,var(--sand),transparent_68%)] opacity-40 [animation-delay:-7s]" />
+      </div>
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 pt-6 md:px-8 md:pt-8">
         <Wordmark />
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
