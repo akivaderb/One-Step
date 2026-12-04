@@ -18,7 +18,9 @@ import {
   type AppState,
   type Habit,
 } from "@/lib/store";
-import { lastDays } from "@/lib/time";
+import { lastDays, today } from "@/lib/time";
+import { Plant } from "@/components/app/fx";
+import { plantStage, bestStreak, streakOf } from "@/lib/streaks";
 
 export const Route = createFileRoute("/habits")({
   head: () => ({
@@ -105,9 +107,9 @@ function Habits({ s }: { s: AppState }) {
       {active.length === 0 ? (
         <p className="mt-10 text-muted-foreground">No habits yet.</p>
       ) : (
-        <ul className="mt-10 divide-y divide-border border-y border-border">
-          {active.map((h) => (
-            <HabitRow key={h.id} s={s} h={h} />
+        <ul className="mt-10 space-y-4">
+          {active.map((h, i) => (
+            <HabitRow key={h.id} s={s} h={h} i={i} />
           ))}
         </ul>
       )}
@@ -149,13 +151,19 @@ function Habits({ s }: { s: AppState }) {
   );
 }
 
-function HabitRow({ s, h }: { s: AppState; h: Habit }) {
+function HabitRow({ s, h, i }: { s: AppState; h: Habit; i: number }) {
   const [editing, setEditing] = useState(false);
   const days = lastDays(28);
   const kept = days.filter((d) => isDone(s, h.id, d)).length;
   const covers = protects(s, h.id);
+  const streak = streakOf(s, h, today());
+  const best = bestStreak(s, h, today());
   return (
-    <li className="grid gap-5 py-7 md:grid-cols-[1fr_auto] md:gap-10">
+    <li
+      className="rise lift grid gap-5 rounded-3xl border border-border bg-card p-6 hover:border-primary/30 hover:shadow-[0_18px_50px_-24px_oklch(0.4_0.06_200/0.45)] md:grid-cols-[auto_1fr_auto] md:gap-8 md:p-7"
+      style={{ ["--i" as string]: i }}
+    >
+      <Plant stage={plantStage(streak)} className="hidden size-20 self-center md:block" />
       <div className="min-w-0">
         {editing ? (
           <div className="space-y-3">
@@ -238,11 +246,12 @@ function HabitRow({ s, h }: { s: AppState; h: Habit }) {
           role="img"
           aria-label={`Kept on ${kept} of the last 28 days`}
         >
-          {days.map((d) => (
+          {days.map((d, idx) => (
             <span
               key={d}
+              style={{ ["--i" as string]: idx }}
               className={
-                "size-[0.7rem] rounded-full " +
+                "pop size-[0.7rem] rounded-full [animation-delay:calc(var(--i)*18ms)] " +
                 (isDone(s, h.id, d)
                   ? "bg-primary"
                   : isScheduled(h, d)
@@ -253,6 +262,11 @@ function HabitRow({ s, h }: { s: AppState; h: Habit }) {
           ))}
         </div>
         <p className="mt-2 text-sm text-muted-foreground">{kept} of the last 28 days</p>
+        {best >= 2 && (
+          <p className="mt-0.5 text-sm text-primary">
+            {streak >= 2 ? `${streak} days in a row` : "Not in a run right now"} · best {best}
+          </p>
+        )}
       </div>
     </li>
   );

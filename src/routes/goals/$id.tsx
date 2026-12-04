@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, X } from "lucide-react";
 
@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { keptInQuarter, planKey } from "@/lib/stats";
 import { ConfirmDelete } from "@/components/app/confirm";
+import { celebrate } from "@/components/app/fx";
 import { ALL_DAYS } from "@/lib/schedule";
 import { habitExample } from "@/lib/suggest";
 import {
@@ -84,6 +85,16 @@ function GoalPage() {
 }
 
 function GoalDetail({ s, goal }: { s: AppState; goal: Goal }) {
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem("one-step:just-began")) {
+        window.sessionStorage.removeItem("one-step:just-began");
+        celebrate({ big: true });
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
   const navigate = useNavigate();
   const current = quarterOf(today());
   const [picked, setPicked] = useState<string | null>(null);
@@ -154,11 +165,14 @@ function GoalDetail({ s, goal }: { s: AppState; goal: Goal }) {
         </div>
       ) : (
         <>
-          <h1 className="mt-2 font-display text-5xl font-semibold leading-[1.05] tracking-tight md:text-6xl">
+          <h1 className="rise mt-2 font-display text-5xl font-semibold leading-[1.05] tracking-tight md:text-6xl">
             {goal.title}
           </h1>
           {(goal.why || goal.meaning) && (
-            <div className="mt-8 grid gap-6 text-lg md:grid-cols-2">
+            <div
+              className="rise mt-8 grid gap-6 rounded-3xl bg-gradient-to-br from-secondary/70 to-card p-6 text-lg md:grid-cols-2"
+              style={{ ["--i" as string]: 1 }}
+            >
               {goal.why && (
                 <div>
                   <h2 className="text-sm font-medium text-muted-foreground">Why</h2>

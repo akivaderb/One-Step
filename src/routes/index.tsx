@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, Leaf, Sparkles } from "lucide-react";
+import { Check, Leaf } from "lucide-react";
 
 import { BreatheDialog } from "@/components/app/breathe";
 import { Pip, Plant, celebrate, centreOf, type Mood } from "@/components/app/fx";
@@ -10,7 +10,7 @@ import { Loading, Shell } from "@/components/app/shell";
 import { Button } from "@/components/ui/button";
 import { useAccount } from "@/lib/account";
 import { isScheduled } from "@/lib/schedule";
-import { plantStage, streakOf, wins, type Win } from "@/lib/streaks";
+import { plantStage, streakOf } from "@/lib/streaks";
 import { dayStats, focusQuarter, isDone, weekReport } from "@/lib/stats";
 import { activeGoals, activeHabits, toggleHabit, useApp, type AppState } from "@/lib/store";
 import { addDays, quarterLabel, quarterOf, today } from "@/lib/time";
@@ -65,35 +65,6 @@ function pipSays(opts: { done: number; total: number; down: boolean; name: strin
   ]);
 }
 
-const SEEN_KEY = "one-step:wins-seen";
-
-/** Watches for newly earned wins, and celebrates each one exactly once. */
-function useNewWin(all: Win[]): Win | null {
-  const [fresh, setFresh] = useState<Win | null>(null);
-  useEffect(() => {
-    try {
-      const earned = all.filter((w) => w.earned).map((w) => w.id);
-      const raw = window.localStorage.getItem(SEEN_KEY);
-      if (raw === null) {
-        // First visit with this feature: wins you already had are not "new".
-        window.localStorage.setItem(SEEN_KEY, JSON.stringify(earned));
-        return;
-      }
-      const seen = JSON.parse(raw) as string[];
-      const next = all.find((w) => w.earned && !seen.includes(w.id));
-      if (!next) return;
-      window.localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, ...earned]));
-      setFresh(next);
-      celebrate({ big: true });
-      const t = setTimeout(() => setFresh(null), 5200);
-      return () => clearTimeout(t);
-    } catch {
-      return;
-    }
-  }, [all]);
-  return fresh;
-}
-
 function Today({ s }: { s: AppState }) {
   const t = today();
   const y = addDays(t, -1);
@@ -104,7 +75,16 @@ function Today({ s }: { s: AppState }) {
   const { done, total } = dayStats(s, t);
   const account = useAccount();
   const name = account.user?.name ?? "";
-  const hello = name ? `hello ${name}` : "hello";
+  const hour = new Date().getHours();
+  const part =
+    hour < 5
+      ? "Good evening"
+      : hour < 12
+        ? "Good morning"
+        : hour < 18
+          ? "Good afternoon"
+          : "Good evening";
+  const hello = name ? `${part}, ${name}` : part;
   const q = focusQuarter(goals, quarterOf(t));
   const risks = goals.reduce((n, g) => n + (g.plans[q]?.risks.length ?? 0), 0);
   const [down, setDown] = useState(false);
@@ -114,8 +94,6 @@ function Today({ s }: { s: AppState }) {
     (n, w) => n + w.days.filter((d) => d.state !== "none" && d.state !== "off").length,
     0,
   );
-  const allWins = wins(s, t);
-  const fresh = useNewWin(allWins);
   const mood: Mood = down
     ? "cozy"
     : total > 0 && done === total
@@ -162,13 +140,7 @@ function Today({ s }: { s: AppState }) {
               </div>
             )}
             <h1 className="font-display text-5xl font-semibold leading-[1.02] tracking-tight md:text-6xl">
-              {goals.length ? (
-                <>
-                  {hello} <span className="wave">👋</span>
-                </>
-              ) : (
-                "Begin with one goal"
-              )}
+              {goals.length ? hello : "Begin with one goal"}
             </h1>
             <p className="mt-4 max-w-md text-lg text-muted-foreground">
               {goals.length
@@ -341,46 +313,6 @@ function Today({ s }: { s: AppState }) {
         </section>
       )}
 
-      {goals.length > 0 && habits.length > 0 && (
-        <section aria-labelledby="wins" className="rise" style={{ ["--i" as string]: 4 }}>
-          <div className="mb-6 flex items-baseline justify-between gap-3">
-            <h2 id="wins" className="font-display text-3xl font-semibold">
-              Your wins
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {allWins.filter((w) => w.earned).length} of {allWins.length}
-            </p>
-          </div>
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {allWins.map((w, i) => (
-              <li
-                key={w.id}
-                title={w.hint}
-                className={cn(
-                  "lift rise rounded-2xl border p-4",
-                  w.earned
-                    ? "border-primary/25 bg-gradient-to-br from-secondary to-card"
-                    : "border-dashed border-border bg-transparent text-muted-foreground",
-                )}
-                style={{ ["--i" as string]: i + 5 }}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "mb-3 grid size-10 place-items-center rounded-full",
-                    w.earned ? "pop bg-primary text-primary-foreground" : "bg-muted",
-                  )}
-                >
-                  <Sparkles className="size-5" />
-                </span>
-                <p className="font-medium leading-tight">{w.title}</p>
-                <p className="mt-1 text-xs">{w.earned ? "Earned" : w.hint}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       {goals.length > 0 && (
         <section aria-labelledby="rhythm" className="rise" style={{ ["--i" as string]: 6 }}>
           <h2 id="rhythm" className="mb-8 font-display text-3xl font-semibold">
@@ -415,23 +347,6 @@ function Today({ s }: { s: AppState }) {
           />
         </section>
       )}
-
-      {fresh && (
-        <div
-          role="status"
-          className="pop fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-sm items-center gap-4 rounded-3xl border border-primary/20 bg-card px-5 py-4 shadow-[0_18px_50px_-20px_oklch(0.4_0.06_200/0.6)] md:bottom-10"
-        >
-          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
-            <Sparkles className="size-5" aria-hidden="true" />
-          </span>
-          <span>
-            <span className="block text-sm text-muted-foreground">New win</span>
-            <span className="block font-display text-2xl font-semibold leading-tight">
-              {fresh.title}
-            </span>
-          </span>
-        </div>
-      )}
     </div>
   );
 }
@@ -461,7 +376,9 @@ function SaveNudge() {
       </p>
       <div className="flex items-center gap-2">
         <Button asChild className="rounded-full">
-          <Link to="/account" reloadDocument>Create account</Link>
+          <Link to="/account" reloadDocument>
+            Create account
+          </Link>
         </Button>
         <Button
           variant="ghost"

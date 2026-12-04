@@ -43,6 +43,7 @@ import {
 import { nextQuarter, quarterLabel, quarterOf, today } from "@/lib/time";
 import { firstOpenStep, stepProblem } from "@/lib/validate";
 import { navigateOrLoad } from "@/lib/hard-navigate";
+import { Pip } from "@/components/app/fx";
 
 export const Route = createFileRoute("/goals/new")({
   head: () => ({
@@ -188,6 +189,11 @@ function Wizard({
       }
       onFinishing();
       const id = finishDraft();
+      try {
+        window.sessionStorage.setItem("one-step:just-began", "1");
+      } catch {
+        /* the confetti is a nicety */
+      }
       if (id) navigateOrLoad(() => navigate({ to: "/goals/$id", params: { id } }), `/goals/${id}`);
       else setNote("Couldn’t save this goal. Reload the page and try again.");
       return;
@@ -217,6 +223,15 @@ function Wizard({
     ["Ready to begin", "One last look at what you’ve built."],
   ] as const;
   const [title, lead] = titles[step - 1] ?? titles[0];
+  const cheers = [
+    "Big or small, say it plainly.",
+    "The honest reason is the strong one.",
+    "One quarter at a time is plenty.",
+    "Naming the trouble now makes it smaller.",
+    "A good habit answers a real reason.",
+    "Plan for the tired you. Future you will say thanks.",
+    "Look at that. You built a plan.",
+  ];
 
   return (
     <div className="min-h-screen">
@@ -240,6 +255,15 @@ function Wizard({
         <Stepper step={step} onGo={(n) => n < step && go(n)} />
 
         <div key={step} className="mt-12 animate-in fade-in slide-in-from-bottom-2 duration-500">
+          <div className="mb-6 flex items-end gap-3">
+            <Pip
+              mood={step === LAST ? "cheer" : step === 6 ? "cozy" : "happy"}
+              className="size-16 shrink-0"
+            />
+            <p className="pop mb-2 rounded-2xl rounded-bl-sm bg-secondary px-4 py-2 text-[0.95rem] text-secondary-foreground">
+              {cheers[step - 1]}
+            </p>
+          </div>
           <h1 className="font-display text-4xl font-semibold leading-tight tracking-tight md:text-5xl">
             {title}
           </h1>

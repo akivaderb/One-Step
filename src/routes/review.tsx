@@ -28,14 +28,17 @@ import {
   type Status,
 } from "@/lib/store";
 import {
+  addDays,
   lastDays,
   nextQuarter,
   prevQuarter,
   quarterLabel,
   quarterOf,
   quartersOfYear,
+  shortDate,
   shortDay,
   today,
+  weekStart,
 } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
@@ -79,7 +82,7 @@ function ReviewPage() {
             void navigate({ to: "/review", search: { tab: v as Tab }, replace: true });
           }}
         >
-          <TabsList className="mb-10 h-auto rounded-full bg-secondary p-1">
+          <TabsList className="rise mb-10 h-auto rounded-full bg-secondary p-1">
             {(["week", "quarter", "year"] as const).map((t) => (
               <TabsTrigger
                 key={t}
@@ -134,8 +137,64 @@ function Week({ s }: { s: AppState }) {
         </p>
       )}
 
+      {hasData && <Heatmap s={s} />}
       {hasData && <WeekReport s={s} />}
     </div>
+  );
+}
+
+/** The last 20 weeks as a grid of days. Darker means more of that day's habits were kept. */
+function Heatmap({ s }: { s: AppState }) {
+  const t = today();
+  const weeks = 20;
+  const first = addDays(weekStart(t), -7 * (weeks - 1));
+  const cols = Array.from({ length: weeks }, (_, w) =>
+    Array.from({ length: 7 }, (_, d) => addDays(first, w * 7 + d)),
+  );
+  const kept = cols.flat().filter((d) => d <= t && (dayPercent(s, d) ?? 0) > 0).length;
+  const shade = (pct: number | null) =>
+    pct === null
+      ? "bg-primary/[0.04]"
+      : pct === 0
+        ? "bg-primary/[0.08]"
+        : pct < 50
+          ? "bg-primary/30"
+          : pct < 100
+            ? "bg-primary/60"
+            : "bg-primary";
+  return (
+    <section aria-labelledby="heat" className="rise">
+      <h2 id="heat" className="font-display text-2xl font-semibold">
+        The last 20 weeks
+      </h2>
+      <p className="mb-5 mt-1 text-sm text-muted-foreground">
+        {kept} days with at least one habit kept. Darker means more of the day.
+      </p>
+      <div className="overflow-x-auto pb-2">
+        <div
+          role="img"
+          aria-label={`${kept} days with a habit kept in the last 20 weeks`}
+          className="inline-grid grid-flow-col gap-1"
+          style={{ gridTemplateRows: "repeat(7, 1fr)" }}
+        >
+          {cols.flat().map((d, i) => {
+            const pct = d > t ? null : dayPercent(s, d);
+            return (
+              <span
+                key={d}
+                title={`${shortDate(d)}${pct === null ? "" : `: ${pct}%`}`}
+                style={{ ["--i" as string]: Math.floor(i / 7) }}
+                className={cn(
+                  "pop size-4 rounded-[5px] [animation-delay:calc(var(--i)*30ms)] sm:size-5",
+                  d > t ? "opacity-0" : shade(pct),
+                  d === t && "ring-2 ring-primary/50 ring-offset-2 ring-offset-background",
+                )}
+              />
+            );
+          })}
+        </div>
+      </div>
+    </section>
   );
 }
 

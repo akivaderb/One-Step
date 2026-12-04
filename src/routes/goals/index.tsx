@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { Briefcase, GraduationCap, Heart, Plus } from "lucide-react";
 
 import { DIFFICULTIES, categoryLabel, STATUSES } from "@/components/app/bits";
+import { Pip } from "@/components/app/fx";
 import { Loading, PageHead, Shell } from "@/components/app/shell";
 import { Button } from "@/components/ui/button";
 import { planKey, weekReport } from "@/lib/stats";
@@ -40,6 +41,8 @@ const GLOW: Record<Goal["category"], string> = {
   educational: "bg-[radial-gradient(circle,var(--sand),transparent_65%)]",
 };
 
+const ICON = { personal: Heart, business: Briefcase, educational: GraduationCap } as const;
+
 /** One goal as a card: what it is, why it matters, how it will feel, and how this week is going. */
 function GoalCard({ s, g }: { s: AppState; g: Goal }) {
   const t = today();
@@ -54,24 +57,29 @@ function GoalCard({ s, g }: { s: AppState; g: Goal }) {
   const kept = rows.reduce((n, r) => n + r.kept, 0);
   const pct = chances ? Math.round((kept / chances) * 100) : 0;
   const status = STATUSES.find((x) => x.value === plan?.status)?.label;
+  const Icon = ICON[g.category];
   const difficulty = DIFFICULTIES.find((d) => d.value === g.difficulty)?.label;
 
   return (
     <Link
       to="/goals/$id"
       params={{ id: g.id }}
-      className="group relative block overflow-hidden rounded-3xl border border-border bg-card p-6 transition-shadow hover:shadow-[0_12px_40px_-18px_oklch(0.4_0.06_200/0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:p-9"
+      className="group lift relative block overflow-hidden rounded-3xl border border-border bg-card p-6 hover:border-primary/30 hover:shadow-[0_18px_50px_-22px_oklch(0.4_0.06_200/0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:p-9"
     >
       <div
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute -right-20 -top-24 size-80 rounded-full opacity-80",
+          "drift pointer-events-none absolute -right-20 -top-24 size-80 rounded-full opacity-80",
           GLOW[g.category],
         )}
       />
       <div className="relative">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="rounded-full bg-secondary px-3 py-1 text-secondary-foreground">
+          <span className="inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1 text-secondary-foreground">
+            <Icon
+              aria-hidden="true"
+              className="size-4 transition-transform duration-300 group-hover:scale-125 group-hover:-rotate-6"
+            />
             {categoryLabel(g.category)}
           </span>
           {difficulty && <span className="text-muted-foreground">{difficulty}</span>}
@@ -121,7 +129,10 @@ function GoalCard({ s, g }: { s: AppState; g: Goal }) {
                 chances ? `${kept} of ${chances} habit days kept this week` : "No habit days yet"
               }
             >
-              <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+              <div
+                className="grow-x h-full rounded-full bg-gradient-to-r from-[#1d6068] to-[#6fc1b6]"
+                style={{ width: `${pct}%` }}
+              />
             </div>
           </div>
         </div>
@@ -153,13 +164,19 @@ function Goals({ s }: { s: AppState }) {
       </PageHead>
 
       {goals.length === 0 ? (
-        <p className="max-w-md text-lg text-muted-foreground">
-          No goals yet. Your first one takes about two minutes, one step at a time.
-        </p>
+        <div className="rise flex flex-col items-start gap-5 rounded-3xl border border-dashed border-primary/30 bg-card/60 p-8 sm:flex-row sm:items-center">
+          <Pip mood="calm" className="size-24 shrink-0" />
+          <div>
+            <p className="font-display text-3xl font-semibold">Nothing here yet</p>
+            <p className="mt-1 max-w-md text-lg text-muted-foreground">
+              Your first goal takes about two minutes, one step at a time.
+            </p>
+          </div>
+        </div>
       ) : (
         <ul className="space-y-6">
-          {goals.map((g) => (
-            <li key={g.id}>
+          {goals.map((g, i) => (
+            <li key={g.id} className="rise" style={{ ["--i" as string]: i }}>
               <GoalCard s={s} g={g} />
             </li>
           ))}
