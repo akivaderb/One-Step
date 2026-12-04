@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
-import { navigateOrLoad } from "@/lib/hard-navigate";
 import { DaysChart, WeeksChart } from "@/components/app/charts";
 import { DECISIONS, Pills, STATUSES, categoryLabel, fieldClass } from "@/components/app/bits";
 import { Loading, PageHead, Shell } from "@/components/app/shell";
@@ -62,7 +61,10 @@ export const Route = createFileRoute("/review")({
 
 function ReviewPage() {
   const { s, ready } = useApp();
-  const { tab } = Route.useSearch();
+  // The address only sets the opening tab: the editor preview can reset it, so the chosen tab
+  // lives in page state and the address is updated as a courtesy.
+  const { tab: linked } = Route.useSearch();
+  const [tab, setTab] = useState<Tab>(linked);
   const navigate = useNavigate();
   return (
     <Shell>
@@ -72,12 +74,10 @@ function ReviewPage() {
       ) : (
         <Tabs
           value={tab}
-          onValueChange={(v) =>
-            navigateOrLoad(
-              () => navigate({ to: "/review", search: { tab: v as Tab } }),
-              `/review?tab=${v}`,
-            )
-          }
+          onValueChange={(v) => {
+            setTab(v as Tab);
+            void navigate({ to: "/review", search: { tab: v as Tab }, replace: true });
+          }}
         >
           <TabsList className="mb-10 h-auto rounded-full bg-secondary p-1">
             {(["week", "quarter", "year"] as const).map((t) => (
