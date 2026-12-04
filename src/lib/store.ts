@@ -44,6 +44,8 @@ export type Draft = {
   target: string;
   risks: Risk[];
   newHabits: Habit[];
+  /** Wizard step the person is on (1–7). Missing means step 1. */
+  step?: number;
 };
 
 export type WeekReview = { commit: string; slipped: string; change: string };
@@ -164,6 +166,7 @@ export function blankDraft(): Draft {
     target: "",
     risks: [],
     newHabits: [],
+    step: 1,
   };
 }
 

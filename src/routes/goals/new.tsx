@@ -42,13 +42,9 @@ import {
 } from "@/lib/suggest";
 import { nextQuarter, quarterLabel, quarterOf, today } from "@/lib/time";
 import { firstOpenStep, stepProblem } from "@/lib/validate";
-import { hardNavigate, navigateOrLoad } from "@/lib/hard-navigate";
+import { navigateOrLoad } from "@/lib/hard-navigate";
 
 export const Route = createFileRoute("/goals/new")({
-  validateSearch: (search: Record<string, unknown>): { step: number } => {
-    const n = Math.round(Number(search["step"]));
-    return { step: Number.isFinite(n) ? Math.min(7, Math.max(1, n)) : 1 };
-  },
   head: () => ({
     meta: [
       { title: "New goal · One Step" },
@@ -67,9 +63,14 @@ const LAST = STEPS.length;
 
 function NewGoalPage() {
   const { s, ready } = useApp();
-  const { step } = Route.useSearch();
-  const navigate = useNavigate();
   const draft = s.draft;
+  // A draft saved before steps were stored resumes at its first unfinished step.
+  const saved = Math.round(
+    Number(
+      draft?.step ?? (draft ? firstOpenStep(draft, [...activeHabits(s), ...draft.newHabits]) : 1),
+    ),
+  );
+  const step = Number.isFinite(saved) ? Math.min(LAST, Math.max(1, saved)) : 1;
   // Set while finishing, so clearing the draft doesn't trigger a fresh one or a redirect to step 1.
   const finishing = useRef(false);
   const [bounce, setBounce] = useState("");
@@ -78,15 +79,20 @@ function NewGoalPage() {
     if (ready && !draft && !finishing.current) ensureDraft();
   }, [ready, draft]);
 
+  // Pin a legacy draft's resume step once, so finishing a field never moves the page by itself.
+  useEffect(() => {
+    if (ready && draft && draft.step === undefined) patchDraft({ step });
+  }, [ready, draft, step]);
+
   useEffect(() => {
     if (!ready || !draft || finishing.current) return;
     const pool = [...activeHabits(s), ...draft.newHabits];
     const open = firstOpenStep(draft, pool);
     if (step > open) {
       setBounce(stepProblem(open, draft, pool) ?? "");
-      void navigate({ to: "/goals/new", search: { step: open }, replace: true });
+      patchDraft({ step: open });
     }
-  }, [ready, draft, s, step, navigate]);
+  }, [ready, draft, s, step]);
 
   if (!ready || !draft) return <div className="min-h-screen" aria-busy="true" />;
   if (activeGoals(s).length >= MAX_GOALS && !finishing.current) {
@@ -132,47 +138,13 @@ function Wizard({
   const [attempted, setAttempted] = useState(false);
   const feedback = useRef<HTMLParagraphElement>(null);
   const pool = [...activeHabits(s), ...draft.newHabits];
-  // Latest data for the stalled-navigation check, which runs after this render.
-  const latest = useRef({ draft, pool, step });
-  latest.current = { draft, pool, step };
-  const target = useRef<number | null>(null);
-  useEffect(() => {
-    if (target.current === step) target.current = null;
-  }, [step]);
-
+  // The step is saved with the draft, not in the address: the editor preview can reset the
+  // address, which used to send people straight back to the step they had just finished.
   const go = (n: number) => {
     setNote("");
     setAttempted(false);
-    target.current = n;
-    let outcome = "pending";
-    void Promise.resolve(navigate({ to: "/goals/new", search: { step: n } })).then(
-      () => (outcome = "resolved"),
-      (e: unknown) => {
-        outcome = `rejected: ${e instanceof Error ? e.message : String(e)}`;
-        console.error("[wizard] navigation failed", e);
-      },
-    );
-    // A click must never look like nothing happened: if the step did not change, say why.
-    window.setTimeout(() => {
-      if (target.current !== n) return;
-      const { draft: d, pool: p, step: now } = latest.current;
-      if (now === n) return;
-      const open = firstOpenStep(d, p);
-      const problems = [1, 2, 3, 4, 5, 6].map((k) => stepProblem(k, d, p));
-      const href = window.location.href;
-      console.warn("[wizard] stuck", { from: now, to: n, open, problems, outcome, href });
-      const problem = problems.find(Boolean);
-      if (problem) {
-        setNote(problem);
-        requestAnimationFrame(() => feedback.current?.focus());
-        return;
-      }
-      // Answers are complete and saved, so a full page load to the next step is safe.
-      setNote("Opening the next step…");
-      const url = new URL(href);
-      url.searchParams.set("step", String(n));
-      hardNavigate(url.toString());
-    }, 700);
+    patchDraft({ step: n });
+    window.scrollTo({ top: 0 });
   };
 
   const shownBounce = bounce && bounce === stepProblem(step, draft, pool) ? bounce : "";

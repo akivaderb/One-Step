@@ -74,9 +74,7 @@ function Today({ s }: { s: AppState }) {
             </p>
             {!goals.length && (
               <Button asChild size="lg" className="mt-6 h-12 rounded-full px-8 text-base">
-                <Link to="/goals/new" search={{ step: 1 }}>
-                  Set your first goal
-                </Link>
+                <Link to="/goals/new">Set your first goal</Link>
               </Button>
             )}
           </div>

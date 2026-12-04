@@ -144,7 +144,7 @@ function Goals({ s }: { s: AppState }) {
           </p>
         ) : (
           <Button asChild className="h-11 rounded-full px-6">
-            <Link to="/goals/new" search={{ step: 1 }}>
+            <Link to="/goals/new">
               <Plus aria-hidden="true" />
               New goal
             </Link>
