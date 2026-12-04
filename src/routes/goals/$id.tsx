@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { keptInQuarter, planKey } from "@/lib/stats";
+import { habitExample } from "@/lib/suggest";
 import {
   MAX_HABITS,
   activeHabits,
@@ -394,14 +395,14 @@ function RiskRow({
         <Input
           value={t}
           aria-label={`New habit for: ${risk.text}`}
-          placeholder="I will walk for 20 minutes"
+          placeholder={habitExample(risk.text, goal.title).name}
           className={fieldClass + " h-12"}
           onChange={(e) => setT(e.target.value)}
         />
         <Input
           value={sm}
           aria-label={`When you’re down, for the new habit on: ${risk.text}`}
-          placeholder="When I’m down, I will… (a tiny version)"
+          placeholder={"When I’m down: " + habitExample(risk.text, goal.title).small}
           className={fieldClass + " h-12"}
           onChange={(e) => setSm(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}

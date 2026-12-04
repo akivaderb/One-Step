@@ -27,7 +27,7 @@ const THEMES: Theme[] = [
   {
     id: "money",
     words:
-      /\b(money|save|saving|savings|debt|invest|income|revenue|sales|profit|budget|pay off|net worth|\$|cash)\b/i,
+      /\b(money|bank|save|saving|savings|debt|invest\w*|income|earn\w*|revenue|sales|profit|budget|pay off|net worth|cash|dollars?)\b|\$\s?\d/i,
     risks: [
       "I spend without noticing",
       "A surprise bill wipes out my progress",
@@ -170,7 +170,7 @@ const HABIT_RULES: Rule[] = [
     ],
   },
   {
-    when: /\b(spend\w*|money|bill\w*|budget|numbers?|cash|save|saving)\b/i,
+    when: /\b(spend\w*|money|bill\w*|budget|numbers?|cash|save|saving|buy\w*|purchas\w*|shopping|impulse|bank|afford\w*)\b/i,
     ideas: [
       {
         name: "I will check my balance and spending every evening",
@@ -275,4 +275,39 @@ export function suggestHabits(riskText: string, taken: string[] = []): HabitIdea
 export function whyPrompt(title: string): string {
   const t = title.trim().replace(/[.!?]+$/, "");
   return t ? `When I have “${t}”, what changes for me?` : "The real reason, not the method.";
+}
+
+/**
+ * Grey example text for an empty box. It only shows what a good answer looks like for this goal;
+ * the person still has to write their own. Falls back to neutral wording rather than an example
+ * that doesn't fit.
+ */
+export function riskExample(d: Pick<Draft, "category" | "title" | "why" | "meaning" | "target">) {
+  const found = themesOf(d)[0];
+  const first = THEMES.find((t) => t.id === found)?.risks[0];
+  return first ?? "Write one honest reason this goal could fail";
+}
+
+export function habitExample(riskText: string, goalTitle: string): HabitIdea {
+  const matched = HABIT_RULES.find((r) => r.when.test(riskText + " " + goalTitle));
+  return (
+    matched?.ideas[0] ?? {
+      name: "Something you will or won’t do, that answers this reason",
+      small: "A version so small it’s easy on your worst day",
+    }
+  );
+}
+
+const TARGET_EXAMPLE: Record<string, string> = {
+  body: "I can do it three times a week without feeling wrecked",
+  money: "I have saved a quarter of the amount by the last day of the quarter",
+  business: "The first version is live and I have my first real customers",
+  learn: "I have finished the first third of the material and passed a practice test",
+  spirit: "I have kept it on most days of the week for the whole quarter",
+  family: "We have kept our planned time together every week",
+};
+
+export function targetExample(d: Pick<Draft, "title" | "why" | "meaning" | "target">) {
+  const found = themesOf({ ...d, target: "" })[0];
+  return (found && TARGET_EXAMPLE[found]) || "What would you see that tells you this is on track?";
 }

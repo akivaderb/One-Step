@@ -31,7 +31,13 @@ import {
   type Draft,
   type Habit,
 } from "@/lib/store";
-import { goalPlaceholder, suggestHabits, suggestRisks, whyPrompt } from "@/lib/suggest";
+import {
+  goalPlaceholder,
+  habitExample,
+  riskExample,
+  targetExample,
+  whyPrompt,
+} from "@/lib/suggest";
 import { nextQuarter, quarterLabel, quarterOf, today } from "@/lib/time";
 import { firstOpenStep, stepProblem } from "@/lib/validate";
 
@@ -347,42 +353,12 @@ function StepQuarter({ draft }: { draft: Draft }) {
           id="target"
           rows={3}
           value={draft.target}
-          placeholder="I can run 10 km without stopping"
+          placeholder={targetExample(draft)}
           className={fieldClass}
           onChange={(e) => patchDraft({ target: e.target.value })}
         />
       </Field>
     </>
-  );
-}
-
-function Ideas({
-  label,
-  items,
-  onPick,
-}: {
-  label: string;
-  items: string[];
-  onPick: (i: number) => void;
-}) {
-  if (items.length === 0) return null;
-  return (
-    <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <ul className="flex flex-wrap gap-2">
-        {items.map((t, i) => (
-          <li key={t}>
-            <button
-              type="button"
-              onClick={() => onPick(i)}
-              className="rounded-full border border-dashed border-primary/40 bg-card px-4 py-2 text-left text-[0.95rem] transition-colors hover:bg-secondary"
-            >
-              + {t}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
@@ -397,14 +373,13 @@ function StepRisks({ draft }: { draft: Draft }) {
     addText(text);
     setText("");
   };
-  const ideas = suggestRisks(draft);
   return (
     <>
       <div className="flex gap-3">
         <Input
           value={text}
           aria-label="A reason it could fail"
-          placeholder="I’m too tired after work"
+          placeholder={riskExample(draft)}
           className={fieldClass + " h-12"}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
@@ -413,11 +388,6 @@ function StepRisks({ draft }: { draft: Draft }) {
           Add
         </Button>
       </div>
-      <Ideas
-        label={`Ideas based on “${draft.title.trim().slice(0, 48)}${draft.title.trim().length > 48 ? "…" : ""}”. Tap to add, or write your own.`}
-        items={ideas}
-        onPick={(i) => ideas[i] && addText(ideas[i])}
-      />
       {draft.risks.length > 0 && (
         <ul className="divide-y divide-border border-y border-border">
           {draft.risks.map((r) => (
@@ -486,7 +456,7 @@ function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
       )}
       {draft.risks.map((r) => {
         const reusable = pool.filter((h) => !r.habitIds.includes(h.id));
-        const ideas = suggestHabits(r.text + " " + draft.title, r.habitIds.map(nameOf));
+        const example = habitExample(r.text, draft.title);
         const linked = r.habitIds
           .map((id) => pool.find((h) => h.id === id))
           .filter((h): h is Habit => Boolean(h));
@@ -523,28 +493,18 @@ function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
                 ))}
               </ul>
             )}
-            <Ideas
-              label="Ideas for this reason. Tap one to fill it in, then change it however you like."
-              items={ideas.map((i) => i.name)}
-              onPick={(i) => {
-                const idea = ideas[i];
-                if (!idea) return;
-                setText({ ...text, [r.id]: idea.name });
-                setSmall({ ...small, [r.id]: idea.small });
-              }}
-            />
             <div className="space-y-3">
               <Input
                 value={text[r.id] ?? ""}
                 aria-label={`New habit for: ${r.text}`}
-                placeholder="I will walk for 20 minutes"
+                placeholder={example.name}
                 className={fieldClass + " h-12"}
                 onChange={(e) => setText({ ...text, [r.id]: e.target.value })}
               />
               <Input
                 value={small[r.id] ?? ""}
                 aria-label={`When you’re down, for the new habit on: ${r.text}`}
-                placeholder="When I’m down, I will… (a version so small it’s easy)"
+                placeholder={"When I’m down: " + example.small}
                 className={fieldClass + " h-12"}
                 onChange={(e) => setSmall({ ...small, [r.id]: e.target.value })}
                 onKeyDown={(e) => e.key === "Enter" && add(r.id)}
