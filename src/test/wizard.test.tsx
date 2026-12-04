@@ -61,6 +61,21 @@ describe("Down days continuation", () => {
     expect(navigate).toHaveBeenCalledWith({ to: "/goals/new", search: { step: 7 } });
   });
 
+  it("says so when Continue does not move to the next step", async () => {
+    const Page = Route.options.component;
+    if (!Page) throw new Error("Missing wizard page");
+    render(<Page />);
+    const input = document.getElementById("down-second");
+    if (!input) throw new Error("Missing down-day field");
+    fireEvent.change(input, { target: { value: "One page" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(navigate).toHaveBeenCalledWith({ to: "/goals/new", search: { step: 7 } });
+    // The mocked router never changes the step, like a navigation that silently failed.
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Continue didn’t go through"), {
+      timeout: 2000,
+    });
+  });
+
   it("reports the missing answer on every blocked click", () => {
     const report = vi.spyOn(HTMLInputElement.prototype, "reportValidity");
     const Page = Route.options.component;

@@ -34,3 +34,4 @@ use the editor.
 - Private per-user JSON is stored in `public.user_data`, keyed by a plain UUID, with authenticated owner-only policies for all CRUD operations; Cloud manages account identities separately.
 - Database schema regression tests verify migration constraints and owner policy clauses; verify deployed policy metadata with Cloud tools rather than unavailable direct database credentials.
 - Form placeholders must read as examples (italic, faded via `fieldClass`, "e.g." on down-day answers) — dark example text was mistaken for real answers and made Continue look broken.
+- Wizard `go()` watches each navigation: if the step hasn't changed ~700ms later it shows the first `stepProblem` (or a reload hint) and logs `[wizard] stuck` — so a Continue click can never look like nothing happened. Redirect (bounce) messages render only while they still match the current step's problem.

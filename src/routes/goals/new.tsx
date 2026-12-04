@@ -84,7 +84,7 @@ function NewGoalPage() {
     if (step > open) {
       setBounce(stepProblem(open, draft, pool) ?? "");
       void navigate({ to: "/goals/new", search: { step: open }, replace: true });
-    } else setBounce("");
+    }
   }, [ready, draft, s, step, navigate]);
 
   if (!ready || !draft) return <div className="min-h-screen" aria-busy="true" />;
@@ -130,13 +130,39 @@ function Wizard({
   const [note, setNote] = useState("");
   const [attempted, setAttempted] = useState(false);
   const feedback = useRef<HTMLParagraphElement>(null);
+  const pool = [...activeHabits(s), ...draft.newHabits];
+  // Latest data for the stalled-navigation check, which runs after this render.
+  const latest = useRef({ draft, pool, step });
+  latest.current = { draft, pool, step };
+  const target = useRef<number | null>(null);
+  useEffect(() => {
+    if (target.current === step) target.current = null;
+  }, [step]);
+
   const go = (n: number) => {
     setNote("");
     setAttempted(false);
-    void navigate({ to: "/goals/new", search: { step: n } });
+    target.current = n;
+    void Promise.resolve(navigate({ to: "/goals/new", search: { step: n } })).catch((e: unknown) =>
+      console.error("[wizard] navigation failed", e),
+    );
+    // A click must never look like nothing happened: if the step did not change, say why.
+    window.setTimeout(() => {
+      if (target.current !== n) return;
+      const { draft: d, pool: p, step: now } = latest.current;
+      if (now === n) return;
+      const open = firstOpenStep(d, p);
+      const problems = [1, 2, 3, 4, 5, 6].map((k) => stepProblem(k, d, p));
+      console.warn("[wizard] stuck", { from: now, to: n, open, problems });
+      setNote(
+        problems.find(Boolean) ??
+          "Continue didn’t go through. Reload the page; your answers are saved on this device.",
+      );
+      requestAnimationFrame(() => feedback.current?.focus());
+    }, 700);
   };
 
-  const pool = [...activeHabits(s), ...draft.newHabits];
+  const shownBounce = bounce && bounce === stepProblem(step, draft, pool) ? bounce : "";
   const validationNote = attempted ? stepProblem(step, draft, pool) : null;
   const next = () => {
     try {
@@ -246,14 +272,14 @@ function Wizard({
             {step === 7 && <StepBegin s={s} draft={draft} />}
           </div>
 
-          {(note || validationNote || bounce) && (
+          {(note || validationNote || shownBounce) && (
             <p
               ref={feedback}
               role="alert"
               tabIndex={-1}
               className="mt-8 rounded-2xl bg-sand px-4 py-3 text-[0.95rem]"
             >
-              {note || validationNote || bounce}
+              {note || validationNote || shownBounce}
             </p>
           )}
 
