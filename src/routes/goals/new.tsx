@@ -65,6 +65,7 @@ function NewGoalPage() {
   const draft = s.draft;
   // Set while finishing, so clearing the draft doesn't trigger a fresh one or a redirect to step 1.
   const finishing = useRef(false);
+  const [bounce, setBounce] = useState("");
 
   useEffect(() => {
     if (ready && !draft && !finishing.current) ensureDraft();
@@ -72,8 +73,12 @@ function NewGoalPage() {
 
   useEffect(() => {
     if (!ready || !draft || finishing.current) return;
-    const open = firstOpenStep(draft, [...activeHabits(s), ...draft.newHabits]);
-    if (step > open) void navigate({ to: "/goals/new", search: { step: open }, replace: true });
+    const pool = [...activeHabits(s), ...draft.newHabits];
+    const open = firstOpenStep(draft, pool);
+    if (step > open) {
+      setBounce(stepProblem(open, draft, pool) ?? "");
+      void navigate({ to: "/goals/new", search: { step: open }, replace: true });
+    } else setBounce("");
   }, [ready, draft, s, step, navigate]);
 
   if (!ready || !draft) return <div className="min-h-screen" aria-busy="true" />;
@@ -91,18 +96,28 @@ function NewGoalPage() {
       </div>
     );
   }
-  return <Wizard s={s} draft={draft} step={step} onFinishing={() => (finishing.current = true)} />;
+  return (
+    <Wizard
+      s={s}
+      draft={draft}
+      step={step}
+      bounce={bounce}
+      onFinishing={() => (finishing.current = true)}
+    />
+  );
 }
 
 function Wizard({
   s,
   draft,
   step,
+  bounce,
   onFinishing,
 }: {
   s: AppState;
   draft: Draft;
   step: number;
+  bounce: string;
   onFinishing: () => void;
 }) {
   const navigate = useNavigate();
@@ -114,6 +129,13 @@ function Wizard({
 
   const pool = [...activeHabits(s), ...draft.newHabits];
   const next = () => {
+    try {
+      advance();
+    } catch (e) {
+      setNote(`Something went wrong: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+  const advance = () => {
     const problem = step < LAST ? stepProblem(step, draft, pool) : null;
     if (problem) return setNote(problem);
     if (step === LAST) {
@@ -193,9 +215,9 @@ function Wizard({
             {step === 7 && <StepBegin s={s} draft={draft} />}
           </div>
 
-          {note && (
+          {(note || bounce) && (
             <p role="alert" className="mt-8 rounded-2xl bg-sand px-4 py-3 text-[0.95rem]">
-              {note}
+              {note || bounce}
             </p>
           )}
 
