@@ -37,7 +37,22 @@ import {
 import { nextQuarter, quarterLabel, quarterOf, today } from "@/lib/time";
 
 export const Route = createFileRoute("/goals/$id")({
-  head: () => ({ meta: [{ title: "Goal · One Step" }] }),
+  head: () => ({
+    meta: [
+      { title: "Goal · One Step" },
+      {
+        name: "description",
+        content: "Your goal, quarterly plans and the habits that protect it.",
+      },
+      { property: "og:title", content: "Goal · One Step" },
+      {
+        property: "og:description",
+        content: "Your goal, quarterly plans and the habits that protect it.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: GoalPage,
 });
 

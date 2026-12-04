@@ -50,6 +50,10 @@ export const Route = createFileRoute("/review")({
     meta: [
       { title: "Review · One Step" },
       { name: "description", content: "Look back on the week, the quarter and the year." },
+      { property: "og:title", content: "Review · One Step" },
+      { property: "og:description", content: "Look back on the week, the quarter and the year." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ReviewPage,
