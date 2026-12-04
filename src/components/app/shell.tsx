@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { AccountLink, SaveNote } from "@/components/app/account-ui";
 import { replaceAll, useApp, type AppState } from "@/lib/store";
 
 const NAV = [
@@ -51,11 +52,15 @@ export function Shell({ children }: { children: ReactNode }) {
               {n.label}
             </Link>
           ))}
+          <AccountLink />
         </nav>
+        <span className="md:hidden">
+          <AccountLink />
+        </span>
       </header>
       <main className="mx-auto max-w-5xl px-5 pt-10 md:px-8 md:pt-14">{children}</main>
       <footer className="mx-auto mt-20 flex max-w-5xl items-center justify-between px-5 text-sm text-muted-foreground md:px-8">
-        <span>Saved on this device.</span>
+        <SaveNote />
         <BackupDialog />
       </footer>
       <nav

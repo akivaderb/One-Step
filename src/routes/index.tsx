@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, Leaf } from "lucide-react";
 
@@ -7,6 +7,7 @@ import { DayRing, Panel } from "@/components/app/bits";
 import { Rhythm } from "@/components/app/rhythm";
 import { Loading, Shell } from "@/components/app/shell";
 import { Button } from "@/components/ui/button";
+import { useAccount } from "@/lib/account";
 import { isScheduled } from "@/lib/schedule";
 import { dayStats, focusQuarter, isDone, weekReport } from "@/lib/stats";
 import { activeGoals, activeHabits, toggleHabit, useApp, type AppState } from "@/lib/store";
@@ -40,7 +41,8 @@ function Today({ s }: { s: AppState }) {
   const resting = habits.filter((h) => !isScheduled(h, t));
   const goals = activeGoals(s);
   const { done, total } = dayStats(s, t);
-  const hello = "hello Akiva";
+  const account = useAccount();
+  const hello = account.user?.name ? `hello ${account.user.name}` : "hello";
   const q = focusQuarter(goals, quarterOf(t));
   const risks = goals.reduce((n, g) => n + (g.plans[q]?.risks.length ?? 0), 0);
   const [down, setDown] = useState(false);
@@ -83,6 +85,8 @@ function Today({ s }: { s: AppState }) {
           </div>
         </div>
       </Panel>
+
+      {goals.length > 0 && <SaveNudge />}
 
       {goals.length > 0 && (
         <section aria-labelledby="today-habits">
@@ -249,5 +253,51 @@ function Today({ s }: { s: AppState }) {
         </section>
       )}
     </div>
+  );
+}
+
+const NUDGE_KEY = "one-step:nudge-dismissed";
+
+/** A quiet, once-dismissible offer to keep goals safe. Never blocks anything. */
+function SaveNudge() {
+  const a = useAccount();
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => {
+    try {
+      setHidden(window.localStorage.getItem(NUDGE_KEY) === "1");
+    } catch {
+      setHidden(false);
+    }
+  }, []);
+  if (!a.ready || a.user || hidden) return null;
+  return (
+    <aside
+      aria-label="Keep your goals safe"
+      className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-secondary/60 px-6 py-5"
+    >
+      <p className="max-w-xl">
+        Your goals are saved in this browser. Create a free account to keep them safe and on every
+        device.
+      </p>
+      <div className="flex items-center gap-2">
+        <Button asChild className="rounded-full">
+          <Link to="/account">Create account</Link>
+        </Button>
+        <Button
+          variant="ghost"
+          className="rounded-full text-muted-foreground"
+          onClick={() => {
+            try {
+              window.localStorage.setItem(NUDGE_KEY, "1");
+            } catch {
+              // Not remembered; it will just ask again next visit.
+            }
+            setHidden(true);
+          }}
+        >
+          Not now
+        </Button>
+      </div>
+    </aside>
   );
 }

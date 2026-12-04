@@ -345,3 +345,15 @@ export function deleteQuarterPlan(goalId: string, quarter: string) {
     delete g.plans[quarter];
   });
 }
+
+/** Current state without subscribing. For code outside React, such as account sync. */
+export function getState(): AppState {
+  load();
+  return state;
+}
+
+/** Calls `cb` after every change to the app state, including ones made by this tab only. */
+export function onChange(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => void listeners.delete(cb);
+}
