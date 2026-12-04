@@ -25,6 +25,10 @@ export const Route = createFileRoute("/habits")({
     meta: [
       { title: "Habits · One Step" },
       { name: "description", content: "The habits that protect your goals." },
+      { property: "og:title", content: "Habits · One Step" },
+      { property: "og:description", content: "The habits that protect your goals." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: HabitsPage,

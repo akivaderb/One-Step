@@ -18,6 +18,10 @@ export const Route = createFileRoute("/")({
     meta: [
       { title: "Today · One Step" },
       { name: "description", content: "Your habits for today, and where your goals stand." },
+      { property: "og:title", content: "Today · One Step" },
+      { property: "og:description", content: "Your habits for today, and where your goals stand." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: TodayPage,

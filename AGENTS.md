@@ -28,3 +28,5 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Wizard validation stays in `stepProblem`; on Down days, failed continuation focuses the first incomplete habit and shows field-level feedback so long lists cannot hide the required answer.

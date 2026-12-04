@@ -12,6 +12,13 @@ export const Route = createFileRoute("/goals/")({
   head: () => ({
     meta: [
       { title: "Goals · One Step" },
+      { property: "og:title", content: "Goals · One Step" },
+      {
+        property: "og:description",
+        content: "The goals you are working toward, and what protects each one.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       {
         name: "description",
         content: "The goals you are working toward, and what protects each one.",

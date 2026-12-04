@@ -52,6 +52,10 @@ export const Route = createFileRoute("/goals/new")({
     meta: [
       { title: "New goal · One Step" },
       { name: "description", content: "Set a goal one step at a time." },
+      { property: "og:title", content: "New goal · One Step" },
+      { property: "og:description", content: "Set a goal one step at a time." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: NewGoalPage,
@@ -124,12 +128,15 @@ function Wizard({
 }) {
   const navigate = useNavigate();
   const [note, setNote] = useState("");
+  const [attempted, setAttempted] = useState(false);
   const go = (n: number) => {
     setNote("");
+    setAttempted(false);
     void navigate({ to: "/goals/new", search: { step: n } });
   };
 
   const pool = [...activeHabits(s), ...draft.newHabits];
+  const validationNote = attempted ? stepProblem(step, draft, pool) : null;
   const next = () => {
     try {
       advance();
@@ -139,7 +146,17 @@ function Wizard({
   };
   const advance = () => {
     const problem = step < LAST ? stepProblem(step, draft, pool) : null;
-    if (problem) return setNote(problem);
+    if (problem) {
+      setAttempted(true);
+      if (step === 6) {
+        const missing = draft.risks
+          .flatMap((r) => r.habitIds)
+          .map((id) => pool.find((h) => h.id === id))
+          .find((h) => h && !h.small.trim());
+        if (missing) document.getElementById(`down-${missing.id}`)?.focus();
+      }
+      return;
+    }
     if (step === LAST) {
       const open = firstOpenStep(draft, pool);
       if (open < LAST) return go(open);
@@ -213,13 +230,13 @@ function Wizard({
             {step === 3 && <StepQuarter draft={draft} />}
             {step === 4 && <StepRisks draft={draft} />}
             {step === 5 && <StepHabits s={s} draft={draft} />}
-            {step === 6 && <StepDown s={s} draft={draft} />}
+            {step === 6 && <StepDown s={s} draft={draft} showErrors={attempted} />}
             {step === 7 && <StepBegin s={s} draft={draft} />}
           </div>
 
-          {(note || bounce) && (
+          {(note || validationNote || bounce) && (
             <p role="alert" className="mt-8 rounded-2xl bg-sand px-4 py-3 text-[0.95rem]">
-              {note || bounce}
+              {note || validationNote || bounce}
             </p>
           )}
 
@@ -570,7 +587,7 @@ function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
 }
 
 /** One habit at a time, on its own step, so the person has to stop and think about each. */
-function StepDown({ s, draft }: { s: AppState; draft: Draft }) {
+function StepDown({ s, draft, showErrors }: { s: AppState; draft: Draft; showErrors: boolean }) {
   const pool: Habit[] = [...activeHabits(s), ...draft.newHabits];
   const used = [...new Set(draft.risks.flatMap((r) => r.habitIds))]
     .map((id) => pool.find((h) => h.id === id))
@@ -589,6 +606,7 @@ function StepDown({ s, draft }: { s: AppState; draft: Draft }) {
       {used.map((h) => {
         const risk = draft.risks.find((r) => r.habitIds.includes(h.id));
         const example = habitExample(risk?.text ?? "", draft.title);
+        const invalid = showErrors && !h.small.trim();
         return (
           <section key={h.id} className="space-y-3 border-t border-border pt-6">
             <p className="text-sm text-muted-foreground">Your habit</p>
@@ -600,9 +618,17 @@ function StepDown({ s, draft }: { s: AppState; draft: Draft }) {
               id={`down-${h.id}`}
               value={h.small}
               placeholder={example.small}
+              required
+              aria-invalid={invalid}
+              aria-describedby={invalid ? `down-error-${h.id}` : undefined}
               className={fieldClass + " h-12"}
               onChange={(e) => setSmall(h, e.target.value)}
             />
+            {invalid && (
+              <p id={`down-error-${h.id}`} className="text-sm text-muted-foreground">
+                Write the smallest version of this habit you would still do.
+              </p>
+            )}
           </section>
         );
       })}
