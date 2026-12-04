@@ -30,6 +30,10 @@
  */
 
 @theme inline {
+  --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --color-sand: var(--sand);
+  --color-dusk: var(--dusk);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -73,31 +77,33 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
+  --radius: 1rem;
+  --background: oklch(0.975 0.011 185);
+  --foreground: oklch(0.27 0.035 220);
+  --card: oklch(0.992 0.005 185);
+  --card-foreground: oklch(0.27 0.035 220);
+  --popover: oklch(0.992 0.005 185);
+  --popover-foreground: oklch(0.27 0.035 220);
+  --primary: oklch(0.45 0.07 200);
+  --primary-foreground: oklch(0.985 0.008 185);
+  --secondary: oklch(0.94 0.02 190);
+  --secondary-foreground: oklch(0.34 0.06 205);
+  --muted: oklch(0.955 0.013 190);
+  --muted-foreground: oklch(0.46 0.03 215);
+  --accent: oklch(0.935 0.035 290);
+  --accent-foreground: oklch(0.36 0.09 290);
+  --destructive: oklch(0.5 0.15 25);
+  --destructive-foreground: oklch(0.985 0.005 25);
+  --border: oklch(0.905 0.015 190);
+  --input: oklch(0.88 0.018 190);
+  --ring: oklch(0.58 0.08 195);
+  --sand: oklch(0.94 0.04 85);
+  --dusk: oklch(0.56 0.1 290);
+  --chart-1: oklch(0.52 0.08 198);
+  --chart-2: oklch(0.7 0.09 290);
+  --chart-3: oklch(0.8 0.08 80);
+  --chart-4: oklch(0.7 0.08 160);
+  --chart-5: oklch(0.65 0.08 30);
   --sidebar: oklch(0.984 0.003 247.858);
   --sidebar-foreground: oklch(0.129 0.042 264.695);
   --sidebar-primary: oklch(0.208 0.042 265.755);
@@ -149,8 +155,93 @@
     border-color: var(--color-border);
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 3px;
+  }
+}
+
+/* The one moving thing: a slow breathing circle, only after the person asks for it. */
+@keyframes breathe-orb {
+  0%,
+  100% {
+    transform: scale(0.6);
+  }
+  50% {
+    transform: scale(1);
+  }
+}
+@keyframes breathe-in {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  95% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes breathe-out {
+  0%,
+  45% {
+    opacity: 0;
+  }
+  50%,
+  95% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.breathe-orb {
+  animation: breathe-orb 10s ease-in-out infinite;
+}
+.breathe-in {
+  animation: breathe-in 10s ease-in-out infinite;
+}
+.breathe-out {
+  animation: breathe-out 10s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+  .breathe-orb {
+    animation: none;
+    transform: scale(0.8);
+  }
+  .breathe-in,
+  .breathe-out {
+    animation: none;
+  }
+  .breathe-out {
+    display: none;
   }
 }

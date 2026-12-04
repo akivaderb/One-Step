@@ -1,0 +1,201 @@
+import { useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+
+import { fieldClass } from "@/components/app/bits";
+import { Loading, PageHead, Shell } from "@/components/app/shell";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { isDone, protects } from "@/lib/stats";
+import {
+  MAX_HABITS,
+  activeHabits,
+  addHabit,
+  updateHabit,
+  useApp,
+  type AppState,
+  type Habit,
+} from "@/lib/store";
+import { lastDays } from "@/lib/time";
+
+export const Route = createFileRoute("/habits")({
+  head: () => ({
+    meta: [
+      { title: "Habits · One Step" },
+      { name: "description", content: "The habits that protect your goals." },
+    ],
+  }),
+  component: HabitsPage,
+});
+
+function HabitsPage() {
+  const { s, ready } = useApp();
+  return <Shell>{ready ? <Habits s={s} /> : <Loading />}</Shell>;
+}
+
+function Habits({ s }: { s: AppState }) {
+  const active = activeHabits(s);
+  const stopped = s.habits.filter((h) => !h.active);
+  const full = active.length >= MAX_HABITS;
+  const [name, setName] = useState("");
+  const [small, setSmall] = useState("");
+
+  const add = () => {
+    if (!name.trim() || full) return;
+    addHabit(name, small);
+    setName("");
+    setSmall("");
+  };
+
+  return (
+    <div className="max-w-3xl">
+      <PageHead title="Habits">
+        <p className="text-muted-foreground">
+          {active.length} of {MAX_HABITS}
+        </p>
+      </PageHead>
+      <p className="-mt-4 mb-10 max-w-xl text-lg text-muted-foreground">
+        A habit is something you will or won’t do. The same habit can protect more than one goal.
+      </p>
+
+      {full ? (
+        <p className="rounded-2xl bg-sand px-4 py-3 text-[0.95rem]">
+          You’re tracking {MAX_HABITS} habits. Stop one to add another. Fewer habits are easier to
+          keep.
+        </p>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+          <Input
+            value={name}
+            aria-label="New habit"
+            placeholder="I will sleep 8 hours"
+            className={fieldClass + " h-12"}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && add()}
+          />
+          <Input
+            value={small}
+            aria-label="Small version, optional"
+            placeholder="Small version for hard days (optional)"
+            className={fieldClass + " h-12"}
+            onChange={(e) => setSmall(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && add()}
+          />
+          <Button onClick={add} className="h-12 rounded-xl px-6">
+            Add habit
+          </Button>
+        </div>
+      )}
+
+      {active.length === 0 ? (
+        <p className="mt-10 text-muted-foreground">No habits yet.</p>
+      ) : (
+        <ul className="mt-10 divide-y divide-border border-y border-border">
+          {active.map((h) => (
+            <HabitRow key={h.id} s={s} h={h} />
+          ))}
+        </ul>
+      )}
+
+      {stopped.length > 0 && (
+        <section className="mt-14">
+          <h2 className="font-display text-2xl font-semibold">Stopped</h2>
+          <ul className="mt-4 divide-y divide-border border-y border-border">
+            {stopped.map((h) => (
+              <li key={h.id} className="flex items-center justify-between py-4">
+                <span className="text-muted-foreground">{h.name}</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={full}
+                  onClick={() => updateHabit(h.id, (x) => void (x.active = true))}
+                >
+                  Start again
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function HabitRow({ s, h }: { s: AppState; h: Habit }) {
+  const [editing, setEditing] = useState(false);
+  const days = lastDays(28);
+  const kept = days.filter((d) => isDone(s, h.id, d)).length;
+  const covers = protects(s, h.id);
+  return (
+    <li className="grid gap-5 py-7 md:grid-cols-[1fr_auto] md:gap-10">
+      <div className="min-w-0">
+        {editing ? (
+          <div className="space-y-3">
+            <Input
+              aria-label="Habit"
+              value={h.name}
+              className={fieldClass + " h-11"}
+              onChange={(e) => updateHabit(h.id, (x) => void (x.name = e.target.value))}
+            />
+            <Input
+              aria-label="Small version"
+              value={h.small}
+              placeholder="Small version for hard days"
+              className={fieldClass + " h-11"}
+              onChange={(e) => updateHabit(h.id, (x) => void (x.small = e.target.value))}
+            />
+            <Button variant="secondary" size="sm" onClick={() => setEditing(false)}>
+              Done
+            </Button>
+          </div>
+        ) : (
+          <>
+            <h2 className="font-display text-3xl font-semibold leading-tight">{h.name}</h2>
+            {h.small && <p className="mt-1 text-muted-foreground">Small version: {h.small}</p>}
+            <p className="mt-3 text-sm text-muted-foreground">
+              {covers.length
+                ? "Protects: " + covers.map((c) => `${c.risk} (${c.goal.title})`).join("; ")
+                : "Not linked to a goal yet."}
+            </p>
+            <div className="-ml-3 mt-3 flex gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground"
+                onClick={() => setEditing(true)}
+              >
+                Edit
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground"
+                onClick={() => updateHabit(h.id, (x) => void (x.active = false))}
+              >
+                Stop tracking
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+      <div>
+        <div
+          className="grid grid-cols-14 gap-1"
+          style={{ gridTemplateColumns: "repeat(14, 0.7rem)" }}
+          role="img"
+          aria-label={`Kept on ${kept} of the last 28 days`}
+        >
+          {days.map((d) => (
+            <span
+              key={d}
+              className={
+                "size-[0.7rem] rounded-full " +
+                (isDone(s, h.id, d) ? "bg-primary" : "bg-primary/12")
+              }
+            />
+          ))}
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">{kept} of the last 28 days</p>
+      </div>
+    </li>
+  );
+}
