@@ -17,11 +17,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { keptInQuarter, planKey } from "@/lib/stats";
+import { ConfirmDelete } from "@/components/app/confirm";
 import { habitExample } from "@/lib/suggest";
 import {
   MAX_HABITS,
   activeHabits,
   addHabitToRisk,
+  deleteGoal,
   addRisk,
   ensurePlan,
   linkHabit,
@@ -271,6 +273,20 @@ function GoalDetail({ s, goal }: { s: AppState; goal: Goal }) {
       >
         Let this goal go
       </Button>
+      <ConfirmDelete
+        title="Delete this goal?"
+        body="The goal, its plans and its check-ins are removed for good. Your habits stay, and so does your daily history."
+        action="Delete goal"
+        onConfirm={() => {
+          deleteGoal(goal.id);
+          void navigate({ to: "/goals" });
+        }}
+        trigger={
+          <Button variant="ghost" className="text-muted-foreground">
+            Delete goal
+          </Button>
+        }
+      />
     </article>
   );
 }

@@ -19,6 +19,8 @@ export function stepProblem(step: number, d: Draft, pool: Habit[]): string | nul
   if (step === 5) {
     const bare = d.risks.find((r) => r.habitIds.length === 0);
     if (bare) return `Give “${bare.text}” at least one habit.`;
+  }
+  if (step === 6) {
     const noSmall = d.risks
       .flatMap((r) => r.habitIds)
       .map((id) => pool.find((h) => h.id === id))
@@ -29,8 +31,8 @@ export function stepProblem(step: number, d: Draft, pool: Habit[]): string | nul
   return null;
 }
 
-/** The first step that is not complete, or 6 when everything before the final step is. */
+/** The first step that is not complete, or 7 when everything before the final step is. */
 export function firstOpenStep(d: Draft, pool: Habit[]): number {
-  for (let n = 1; n <= 5; n++) if (stepProblem(n, d, pool)) return n;
-  return 6;
+  for (let n = 1; n <= 6; n++) if (stepProblem(n, d, pool)) return n;
+  return 7;
 }

@@ -44,7 +44,7 @@ import { firstOpenStep, stepProblem } from "@/lib/validate";
 export const Route = createFileRoute("/goals/new")({
   validateSearch: (search: Record<string, unknown>): { step: number } => {
     const n = Math.round(Number(search["step"]));
-    return { step: Number.isFinite(n) ? Math.min(6, Math.max(1, n)) : 1 };
+    return { step: Number.isFinite(n) ? Math.min(7, Math.max(1, n)) : 1 };
   },
   head: () => ({
     meta: [
@@ -55,7 +55,8 @@ export const Route = createFileRoute("/goals/new")({
   component: NewGoalPage,
 });
 
-const STEPS = ["Goal", "Why", "Quarter", "Risks", "Habits", "Begin"] as const;
+const STEPS = ["Goal", "Why", "Quarter", "Risks", "Habits", "Down days", "Begin"] as const;
+const LAST = STEPS.length;
 
 function NewGoalPage() {
   const { s, ready } = useApp();
@@ -99,11 +100,11 @@ function Wizard({
 
   const pool = [...activeHabits(s), ...draft.newHabits];
   const next = () => {
-    const problem = step < 6 ? stepProblem(step, draft, pool) : null;
+    const problem = step < LAST ? stepProblem(step, draft, pool) : null;
     if (problem) return setNote(problem);
-    if (step === 6) {
+    if (step === LAST) {
       const open = firstOpenStep(draft, pool);
-      if (open < 6) return go(open);
+      if (open < LAST) return go(open);
       if (activeGoals(s).length >= MAX_GOALS) {
         return setNote(`You already have ${MAX_GOALS} goals. Let one go first, then come back.`);
       }
@@ -128,7 +129,11 @@ function Wizard({
     ],
     [
       "What will you do about it?",
-      "A habit is something you will or won’t do. Give each reason at least one, and a small version for the days you’re down.",
+      "A habit is something you will or won’t do. Give each reason at least one.",
+    ],
+    [
+      "What will you do when you’re down?",
+      "Some days you’ll be tired, sick or discouraged. Write the smallest version of each habit that you would still do, so a bad day never breaks the chain.",
     ],
     ["Ready to begin", "One last look at what you’ve built."],
   ] as const;
@@ -160,7 +165,7 @@ function Wizard({
             {title}
           </h1>
           <p className="mt-3 max-w-lg text-lg text-muted-foreground">{lead}</p>
-          {step < 6 && (
+          {step < LAST && (
             <p className="mt-2 text-sm text-muted-foreground">Every field is required.</p>
           )}
 
@@ -170,7 +175,8 @@ function Wizard({
             {step === 3 && <StepQuarter draft={draft} />}
             {step === 4 && <StepRisks draft={draft} />}
             {step === 5 && <StepHabits s={s} draft={draft} />}
-            {step === 6 && <StepBegin s={s} draft={draft} />}
+            {step === 6 && <StepDown s={s} draft={draft} />}
+            {step === 7 && <StepBegin s={s} draft={draft} />}
           </div>
 
           {note && (
@@ -189,8 +195,8 @@ function Wizard({
               <span />
             )}
             <Button onClick={next} className="h-12 gap-2 rounded-full px-8 text-base">
-              {step === 6 ? "Begin" : "Continue"}
-              {step < 6 && <ArrowRight aria-hidden="true" />}
+              {step === LAST ? "Begin" : "Continue"}
+              {step < LAST && <ArrowRight aria-hidden="true" />}
             </Button>
           </div>
         </div>
@@ -412,7 +418,6 @@ function StepRisks({ draft }: { draft: Draft }) {
 
 function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
   const [text, setText] = useState<Record<string, string>>({});
-  const [small, setSmall] = useState<Record<string, string>>({});
   const [full, setFull] = useState(false);
   const pool: Habit[] = [...activeHabits(s), ...draft.newHabits];
   const nameOf = (id: string) => pool.find((h) => h.id === id)?.name ?? "";
@@ -422,20 +427,11 @@ function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
       risks: draft.risks.map((r) => (r.id === riskId ? { ...r, habitIds: fn(r.habitIds) } : r)),
     });
 
-  const setSmallOf = (h: Habit, value: string) => {
-    if (draft.newHabits.some((x) => x.id === h.id))
-      patchDraft({
-        newHabits: draft.newHabits.map((x) => (x.id === h.id ? { ...x, small: value } : x)),
-      });
-    else updateHabit(h.id, (x) => void (x.small = value));
-  };
-
   const add = (riskId: string) => {
     const t = (text[riskId] ?? "").trim();
-    const sm = (small[riskId] ?? "").trim();
-    if (!t || !sm) return;
+    if (!t) return;
     if (pool.length >= MAX_HABITS) return setFull(true);
-    const h: Habit = { id: newId(), name: t, small: sm, active: true, created: today() };
+    const h: Habit = { id: newId(), name: t, small: "", active: true, created: today() };
     patchDraft({
       newHabits: [...draft.newHabits, h],
       risks: draft.risks.map((r) =>
@@ -443,7 +439,6 @@ function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
       ),
     });
     setText({ ...text, [riskId]: "" });
-    setSmall({ ...small, [riskId]: "" });
   };
 
   return (
@@ -457,61 +452,41 @@ function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
       {draft.risks.map((r) => {
         const reusable = pool.filter((h) => !r.habitIds.includes(h.id));
         const example = habitExample(r.text, draft.title);
-        const linked = r.habitIds
-          .map((id) => pool.find((h) => h.id === id))
-          .filter((h): h is Habit => Boolean(h));
         return (
           <section key={r.id} className="space-y-4 border-t border-border pt-6">
             <h2 className="font-display text-2xl font-semibold">{r.text}</h2>
-            {linked.length > 0 && (
-              <ul className="space-y-3">
-                {linked.map((h) => (
-                  <li key={h.id} className="rounded-2xl bg-secondary/60 p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium">{h.name}</span>
-                      <button
-                        type="button"
-                        aria-label={`Remove habit: ${h.name}`}
-                        className="grid size-7 shrink-0 place-items-center rounded-full hover:bg-background/60"
-                        onClick={() => setRisk(r.id, (ids) => ids.filter((x) => x !== h.id))}
-                      >
-                        <X className="size-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                    {h.small.trim() ? (
-                      <p className="mt-1 text-sm text-muted-foreground">When I’m down: {h.small}</p>
-                    ) : (
-                      <Input
-                        value={h.small}
-                        aria-label={`When you’re down, for: ${h.name}`}
-                        placeholder="When I’m down, I will…"
-                        className={fieldClass + " mt-3 h-11 bg-card"}
-                        onChange={(e) => setSmallOf(h, e.target.value)}
-                      />
-                    )}
+            {r.habitIds.length > 0 && (
+              <ul className="flex flex-wrap gap-2">
+                {r.habitIds.map((id) => (
+                  <li
+                    key={id}
+                    className="inline-flex items-center gap-1 rounded-full bg-secondary py-1.5 pl-4 pr-2 text-secondary-foreground"
+                  >
+                    {nameOf(id)}
+                    <button
+                      type="button"
+                      aria-label={`Remove habit: ${nameOf(id)}`}
+                      className="grid size-6 place-items-center rounded-full hover:bg-background/60"
+                      onClick={() => setRisk(r.id, (ids) => ids.filter((x) => x !== id))}
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
                   </li>
                 ))}
               </ul>
             )}
-            <div className="space-y-3">
+            <div className="flex gap-3">
               <Input
                 value={text[r.id] ?? ""}
                 aria-label={`New habit for: ${r.text}`}
                 placeholder={example.name}
                 className={fieldClass + " h-12"}
                 onChange={(e) => setText({ ...text, [r.id]: e.target.value })}
-              />
-              <Input
-                value={small[r.id] ?? ""}
-                aria-label={`When you’re down, for the new habit on: ${r.text}`}
-                placeholder={"When I’m down: " + example.small}
-                className={fieldClass + " h-12"}
-                onChange={(e) => setSmall({ ...small, [r.id]: e.target.value })}
                 onKeyDown={(e) => e.key === "Enter" && add(r.id)}
               />
               <Button
                 variant="secondary"
-                disabled={!(text[r.id] ?? "").trim() || !(small[r.id] ?? "").trim()}
+                disabled={!(text[r.id] ?? "").trim()}
                 onClick={() => add(r.id)}
                 className="h-12 rounded-xl px-6"
               >
@@ -532,6 +507,47 @@ function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
                 ))}
               </NativeSelect>
             )}
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+/** One habit at a time, on its own step, so the person has to stop and think about each. */
+function StepDown({ s, draft }: { s: AppState; draft: Draft }) {
+  const pool: Habit[] = [...activeHabits(s), ...draft.newHabits];
+  const used = [...new Set(draft.risks.flatMap((r) => r.habitIds))]
+    .map((id) => pool.find((h) => h.id === id))
+    .filter((h): h is Habit => Boolean(h));
+
+  const setSmall = (h: Habit, value: string) => {
+    if (draft.newHabits.some((x) => x.id === h.id))
+      patchDraft({
+        newHabits: draft.newHabits.map((x) => (x.id === h.id ? { ...x, small: value } : x)),
+      });
+    else updateHabit(h.id, (x) => void (x.small = value));
+  };
+
+  return (
+    <>
+      {used.map((h) => {
+        const risk = draft.risks.find((r) => r.habitIds.includes(h.id));
+        const example = habitExample(risk?.text ?? "", draft.title);
+        return (
+          <section key={h.id} className="space-y-3 border-t border-border pt-6">
+            <p className="text-sm text-muted-foreground">Your habit</p>
+            <h2 className="font-display text-2xl font-semibold">{h.name}</h2>
+            <label htmlFor={`down-${h.id}`} className="block text-base font-medium">
+              On a day I’m down, I will…
+            </label>
+            <Input
+              id={`down-${h.id}`}
+              value={h.small}
+              placeholder={example.small}
+              className={fieldClass + " h-12"}
+              onChange={(e) => setSmall(h, e.target.value)}
+            />
           </section>
         );
       })}

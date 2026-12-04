@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { fieldClass } from "@/components/app/bits";
+import { ConfirmDelete } from "@/components/app/confirm";
 import { Loading, PageHead, Shell } from "@/components/app/shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ import {
   MAX_HABITS,
   activeHabits,
   addHabit,
+  deleteHabit,
   updateHabit,
   useApp,
   type AppState,
@@ -107,14 +109,27 @@ function Habits({ s }: { s: AppState }) {
             {stopped.map((h) => (
               <li key={h.id} className="flex items-center justify-between py-4">
                 <span className="text-muted-foreground">{h.name}</span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={full}
-                  onClick={() => updateHabit(h.id, (x) => void (x.active = true))}
-                >
-                  Start again
-                </Button>
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={full}
+                    onClick={() => updateHabit(h.id, (x) => void (x.active = true))}
+                  >
+                    Start again
+                  </Button>
+                  <ConfirmDelete
+                    title="Delete this habit?"
+                    body="It is removed for good, from every goal it protects and from your history. To keep your history, stop tracking it instead."
+                    action="Delete habit"
+                    onConfirm={() => deleteHabit(h.id)}
+                    trigger={
+                      <Button variant="ghost" size="sm" className="text-muted-foreground">
+                        Delete
+                      </Button>
+                    }
+                  />
+                </div>
               </li>
             ))}
           </ul>
@@ -186,6 +201,17 @@ function HabitRow({ s, h }: { s: AppState; h: Habit }) {
               >
                 Stop tracking
               </Button>
+              <ConfirmDelete
+                title="Delete this habit?"
+                body="It is removed for good, from every goal it protects and from your history. To keep your history, stop tracking it instead."
+                action="Delete habit"
+                onConfirm={() => deleteHabit(h.id)}
+                trigger={
+                  <Button variant="ghost" size="sm" className="text-muted-foreground">
+                    Delete
+                  </Button>
+                }
+              />
             </div>
           </>
         )}

@@ -201,8 +201,9 @@ describe("wizard rules and suggestions", () => {
       risks: [{ id: "r", text: "I’m tired", habitIds: ["h"] }],
       newHabits: [hb],
     };
-    expect(stepProblem(5, d, [hb])).toMatch(/small version/i);
-    expect(stepProblem(5, d, [{ ...hb, small: "In bed by 11" }])).toBeNull();
+    expect(stepProblem(5, d, [hb])).toBeNull();
+    expect(stepProblem(6, d, [hb])).toMatch(/small version/i);
+    expect(stepProblem(6, d, [{ ...hb, small: "In bed by 11" }])).toBeNull();
     expect(stepProblem(5, { ...d, risks: [{ id: "r", text: "x", habitIds: [] }] }, [])).toMatch(
       /at least one habit/i,
     );

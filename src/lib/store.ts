@@ -299,3 +299,19 @@ export function addHabitToRisk(
   });
   return ok;
 }
+
+/** Removes a goal for good. Its habits stay, since other goals may rely on them. */
+export function deleteGoal(id: string) {
+  update((d) => void (d.goals = d.goals.filter((g) => g.id !== id)));
+}
+
+/** Removes a habit for good: from every plan that used it and from the daily log. */
+export function deleteHabit(id: string) {
+  update((d) => {
+    d.habits = d.habits.filter((h) => h.id !== id);
+    for (const g of d.goals)
+      for (const plan of Object.values(g.plans))
+        for (const r of plan.risks) r.habitIds = r.habitIds.filter((x) => x !== id);
+    for (const day of Object.values(d.log)) delete day[id];
+  });
+}
