@@ -42,6 +42,7 @@ import {
 } from "@/lib/suggest";
 import { nextQuarter, quarterLabel, quarterOf, today } from "@/lib/time";
 import { firstOpenStep, stepProblem } from "@/lib/validate";
+import { hardNavigate } from "@/lib/hard-navigate";
 
 export const Route = createFileRoute("/goals/new")({
   validateSearch: (search: Record<string, unknown>): { step: number } => {
@@ -143,8 +144,13 @@ function Wizard({
     setNote("");
     setAttempted(false);
     target.current = n;
-    void Promise.resolve(navigate({ to: "/goals/new", search: { step: n } })).catch((e: unknown) =>
-      console.error("[wizard] navigation failed", e),
+    let outcome = "pending";
+    void Promise.resolve(navigate({ to: "/goals/new", search: { step: n } })).then(
+      () => (outcome = "resolved"),
+      (e: unknown) => {
+        outcome = `rejected: ${e instanceof Error ? e.message : String(e)}`;
+        console.error("[wizard] navigation failed", e);
+      },
     );
     // A click must never look like nothing happened: if the step did not change, say why.
     window.setTimeout(() => {
@@ -153,12 +159,19 @@ function Wizard({
       if (now === n) return;
       const open = firstOpenStep(d, p);
       const problems = [1, 2, 3, 4, 5, 6].map((k) => stepProblem(k, d, p));
-      console.warn("[wizard] stuck", { from: now, to: n, open, problems });
-      setNote(
-        problems.find(Boolean) ??
-          "Continue didn’t go through. Reload the page; your answers are saved on this device.",
-      );
-      requestAnimationFrame(() => feedback.current?.focus());
+      const href = window.location.href;
+      console.warn("[wizard] stuck", { from: now, to: n, open, problems, outcome, href });
+      const problem = problems.find(Boolean);
+      if (problem) {
+        setNote(problem);
+        requestAnimationFrame(() => feedback.current?.focus());
+        return;
+      }
+      // Answers are complete and saved, so a full page load to the next step is safe.
+      setNote("Opening the next step…");
+      const url = new URL(href);
+      url.searchParams.set("step", String(n));
+      hardNavigate(url.toString());
     }, 700);
   };
 

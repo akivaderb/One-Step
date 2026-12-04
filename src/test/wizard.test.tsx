@@ -13,6 +13,9 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
 }));
 
+const { hardNavigate } = vi.hoisted(() => ({ hardNavigate: vi.fn() }));
+vi.mock("@/lib/hard-navigate", () => ({ hardNavigate }));
+
 import { Route } from "@/routes/goals/new";
 
 describe("Down days continuation", () => {
@@ -61,7 +64,7 @@ describe("Down days continuation", () => {
     expect(navigate).toHaveBeenCalledWith({ to: "/goals/new", search: { step: 7 } });
   });
 
-  it("says so when Continue does not move to the next step", async () => {
+  it("loads the next step directly when switching steps stalls", async () => {
     const Page = Route.options.component;
     if (!Page) throw new Error("Missing wizard page");
     render(<Page />);
@@ -71,12 +74,9 @@ describe("Down days continuation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(navigate).toHaveBeenCalledWith({ to: "/goals/new", search: { step: 7 } });
     // The mocked router never changes the step, like a navigation that silently failed.
-    await waitFor(
-      () => expect(screen.getByRole("alert")).toHaveTextContent("Continue didn’t go through"),
-      {
-        timeout: 2000,
-      },
-    );
+    await waitFor(() => expect(hardNavigate).toHaveBeenCalledTimes(1), { timeout: 2000 });
+    expect(new URL(String(hardNavigate.mock.calls[0]?.[0])).searchParams.get("step")).toBe("7");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Opening the next step");
   });
 
   it("reports the missing answer on every blocked click", () => {
