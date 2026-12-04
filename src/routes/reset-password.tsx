@@ -9,7 +9,15 @@ import { setNewPassword } from "@/lib/account";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
-    meta: [{ title: "New password · One Step" }, { name: "robots", content: "noindex" }],
+    meta: [
+      { title: "New password · One Step" },
+      { name: "description", content: "Reset your One Step account password." },
+      { property: "og:title", content: "New password · One Step" },
+      { property: "og:description", content: "Reset your One Step account password." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
   }),
   component: ResetPage,
 });

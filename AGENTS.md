@@ -35,5 +35,6 @@ use the editor.
 - Database schema regression tests verify migration constraints and owner policy clauses; verify deployed policy metadata with Cloud tools rather than unavailable direct database credentials.
 - Form placeholders must read as examples (italic, faded via `fieldClass`, "e.g." on down-day answers) — dark example text was mistaken for real answers and made Continue look broken.
 - Button-driven `navigate()` calls go through `navigateOrLoad` (src/lib/hard-navigate.ts), which falls back to a full page load if the address hasn't changed ~700ms later; app state is in localStorage, so a reload loses nothing.
+- Account entry links use typed TanStack Links with `reloadDocument` so an outdated preview router cannot send sign-in clicks to its not-found view.
 - The wizard step is saved in the draft (`draft.step`), not the URL: the editor preview reset `?step=` and bounced people back. Legacy drafts without a step get their first open step pinned once, so filling a field never advances the page by itself. Redirect (bounce) messages render only while they still match the current step's problem.
 - Screen position that the user changes in place (wizard step, Review tab) lives in app/page state; the URL may seed it but is never the source of truth, because the editor preview can reset search params.
