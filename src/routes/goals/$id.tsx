@@ -2,6 +2,8 @@ import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, X } from "lucide-react";
 
+import { navigateOrLoad } from "@/lib/hard-navigate";
+
 import {
   DIFFICULTIES,
   DIFFICULTY_HINT,
@@ -306,7 +308,7 @@ function GoalDetail({ s, goal }: { s: AppState; goal: Goal }) {
         className="-ml-4 text-muted-foreground"
         onClick={() => {
           updateGoal(goal.id, (g) => void (g.archived = true));
-          void navigate({ to: "/goals" });
+          navigateOrLoad(() => navigate({ to: "/goals" }), "/goals");
         }}
       >
         Let this goal go
@@ -317,7 +319,7 @@ function GoalDetail({ s, goal }: { s: AppState; goal: Goal }) {
         action="Delete goal"
         onConfirm={() => {
           deleteGoal(goal.id);
-          void navigate({ to: "/goals" });
+          navigateOrLoad(() => navigate({ to: "/goals" }), "/goals");
         }}
         trigger={
           <Button variant="ghost" className="text-muted-foreground">

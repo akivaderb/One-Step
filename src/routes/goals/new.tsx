@@ -42,7 +42,7 @@ import {
 } from "@/lib/suggest";
 import { nextQuarter, quarterLabel, quarterOf, today } from "@/lib/time";
 import { firstOpenStep, stepProblem } from "@/lib/validate";
-import { hardNavigate } from "@/lib/hard-navigate";
+import { hardNavigate, navigateOrLoad } from "@/lib/hard-navigate";
 
 export const Route = createFileRoute("/goals/new")({
   validateSearch: (search: Record<string, unknown>): { step: number } => {
@@ -216,7 +216,7 @@ function Wizard({
       }
       onFinishing();
       const id = finishDraft();
-      if (id) void navigate({ to: "/goals/$id", params: { id } });
+      if (id) navigateOrLoad(() => navigate({ to: "/goals/$id", params: { id } }), `/goals/${id}`);
       else setNote("Couldn’t save this goal. Reload the page and try again.");
       return;
     }

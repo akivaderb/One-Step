@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
+import { navigateOrLoad } from "@/lib/hard-navigate";
 import { DaysChart, WeeksChart } from "@/components/app/charts";
 import { DECISIONS, Pills, STATUSES, categoryLabel, fieldClass } from "@/components/app/bits";
 import { Loading, PageHead, Shell } from "@/components/app/shell";
@@ -71,7 +72,12 @@ function ReviewPage() {
       ) : (
         <Tabs
           value={tab}
-          onValueChange={(v) => void navigate({ to: "/review", search: { tab: v as Tab } })}
+          onValueChange={(v) =>
+            navigateOrLoad(
+              () => navigate({ to: "/review", search: { tab: v as Tab } }),
+              `/review?tab=${v}`,
+            )
+          }
         >
           <TabsList className="mb-10 h-auto rounded-full bg-secondary p-1">
             {(["week", "quarter", "year"] as const).map((t) => (
