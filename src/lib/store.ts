@@ -333,3 +333,12 @@ export function deleteHabit(id: string) {
     for (const day of Object.values(d.log)) delete day[id];
   });
 }
+
+/** Removes one quarter's plan from a goal. A goal always keeps at least one plan. */
+export function deleteQuarterPlan(goalId: string, quarter: string) {
+  update((d) => {
+    const g = d.goals.find((x) => x.id === goalId);
+    if (!g || Object.keys(g.plans).length <= 1) return;
+    delete g.plans[quarter];
+  });
+}

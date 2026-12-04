@@ -276,3 +276,16 @@ describe("habit schedules", () => {
     expect(isScheduled({}, "2027-02-07")).toBe(true);
   });
 });
+
+describe("quarter plans", () => {
+  it("removes a quarter but always keeps one", () => {
+    ensureDraft();
+    patchDraft({ title: "g", quarter: "2027-Q1", risks: [{ id: "r", text: "x", habitIds: [] }] });
+    const id = finishDraft() as string;
+    ensurePlan(id, "2027-Q2", "2027-Q1");
+    store.deleteQuarterPlan(id, "2027-Q2");
+    expect(Object.keys(snap().goals.find((g) => g.id === id)!.plans)).toEqual(["2027-Q1"]);
+    store.deleteQuarterPlan(id, "2027-Q1");
+    expect(Object.keys(snap().goals.find((g) => g.id === id)!.plans)).toEqual(["2027-Q1"]);
+  });
+});

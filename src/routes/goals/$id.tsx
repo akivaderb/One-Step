@@ -26,6 +26,7 @@ import {
   activeHabits,
   addHabitToRisk,
   deleteGoal,
+  deleteQuarterPlan,
   addRisk,
   ensurePlan,
   linkHabit,
@@ -91,6 +92,8 @@ function GoalDetail({ s, goal }: { s: AppState; goal: Goal }) {
   const plan = q ? goal.plans[q] : undefined;
   const latest = qs[qs.length - 1];
   const upcoming = latest ? nextQuarter(latest) : nextQuarter(current);
+  // Planning reaches one quarter past today, so the button can't be clicked into the far future.
+  const canPlanAhead = upcoming <= nextQuarter(current);
 
   return (
     <article className="max-w-3xl">
@@ -192,16 +195,34 @@ function GoalDetail({ s, goal }: { s: AppState; goal: Goal }) {
               onChange={setPicked}
             />
           )}
-          <Button
-            variant="outline"
-            className="rounded-full"
-            onClick={() => {
-              ensurePlan(goal.id, upcoming, latest);
-              setPicked(upcoming);
-            }}
-          >
-            Plan {quarterLabel(upcoming)}
-          </Button>
+          {canPlanAhead && (
+            <Button
+              variant="outline"
+              className="rounded-full"
+              onClick={() => {
+                ensurePlan(goal.id, upcoming, latest);
+                setPicked(upcoming);
+              }}
+            >
+              Plan {quarterLabel(upcoming)}
+            </Button>
+          )}
+          {q && qs.length > 1 && (
+            <ConfirmDelete
+              title={`Remove ${quarterLabel(q)}?`}
+              body="This quarter's target, reasons and check-in are removed. Your goal and its other quarters stay."
+              action="Remove quarter"
+              onConfirm={() => {
+                deleteQuarterPlan(goal.id, q);
+                setPicked(null);
+              }}
+              trigger={
+                <Button variant="ghost" className="rounded-full text-muted-foreground">
+                  Remove {quarterLabel(q)}
+                </Button>
+              }
+            />
+          )}
         </div>
       </div>
 
