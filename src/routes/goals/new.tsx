@@ -129,6 +129,7 @@ function Wizard({
   const navigate = useNavigate();
   const [note, setNote] = useState("");
   const [attempted, setAttempted] = useState(false);
+  const feedback = useRef<HTMLParagraphElement>(null);
   const go = (n: number) => {
     setNote("");
     setAttempted(false);
@@ -153,8 +154,19 @@ function Wizard({
           .flatMap((r) => r.habitIds)
           .map((id) => pool.find((h) => h.id === id))
           .find((h) => h && !h.small.trim());
-        if (missing) document.getElementById(`down-${missing.id}`)?.focus();
+        const input = missing ? document.getElementById(`down-${missing.id}`) : null;
+        if (input instanceof HTMLInputElement) {
+          input.scrollIntoView({ block: "center", behavior: "instant" });
+          input.focus();
+          input.setCustomValidity(problem);
+          input.reportValidity();
+          return;
+        }
       }
+      requestAnimationFrame(() => {
+        feedback.current?.scrollIntoView({ block: "center", behavior: "instant" });
+        feedback.current?.focus();
+      });
       return;
     }
     if (step === LAST) {
@@ -235,7 +247,12 @@ function Wizard({
           </div>
 
           {(note || validationNote || bounce) && (
-            <p role="alert" className="mt-8 rounded-2xl bg-sand px-4 py-3 text-[0.95rem]">
+            <p
+              ref={feedback}
+              role="alert"
+              tabIndex={-1}
+              className="mt-8 rounded-2xl bg-sand px-4 py-3 text-[0.95rem]"
+            >
               {note || validationNote || bounce}
             </p>
           )}
@@ -622,7 +639,10 @@ function StepDown({ s, draft, showErrors }: { s: AppState; draft: Draft; showErr
               aria-invalid={invalid}
               aria-describedby={invalid ? `down-error-${h.id}` : undefined}
               className={fieldClass + " h-12"}
-              onChange={(e) => setSmall(h, e.target.value)}
+              onChange={(e) => {
+                e.currentTarget.setCustomValidity("");
+                setSmall(h, e.target.value);
+              }}
             />
             {invalid && (
               <p id={`down-error-${h.id}`} className="text-sm text-muted-foreground">

@@ -29,7 +29,7 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
-- Wizard validation stays in `stepProblem`; on Down days, failed continuation focuses the first incomplete habit and shows field-level feedback so long lists cannot hide the required answer.
+- Wizard validation stays in `stepProblem`; every blocked Continue centers and focuses feedback. On Down days it instead centers and focuses the first incomplete habit, reports browser validation, and shows field-level feedback. Clear custom validity when that field changes so corrected answers can advance.
 
 - Private per-user JSON is stored in `public.user_data`, keyed by a plain UUID, with authenticated owner-only policies for all CRUD operations; Cloud manages account identities separately.
 - Database schema regression tests verify migration constraints and owner policy clauses; verify deployed policy metadata with Cloud tools rather than unavailable direct database credentials.
