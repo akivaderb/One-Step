@@ -26,9 +26,9 @@ export type Goal = {
 export type Habit = { id: string; name: string; small: string; active: boolean; created: string };
 
 export type Draft = {
-  category: Category;
+  category: Category | "";
   title: string;
-  difficulty: Difficulty;
+  difficulty: Difficulty | "";
   why: string;
   meaning: string;
   quarter: string;
@@ -146,9 +146,9 @@ export const activeHabits = (s: AppState) => s.habits.filter((h) => h.active);
 
 export function blankDraft(): Draft {
   return {
-    category: "personal",
+    category: "",
     title: "",
-    difficulty: "hard",
+    difficulty: "",
     why: "",
     meaning: "",
     quarter: defaultPlanningQuarter(),
@@ -180,11 +180,11 @@ export function finishDraft(): string | null {
     if (!dr) return;
     const goal: Goal = {
       id: newId(),
-      category: dr.category,
+      category: dr.category || "personal",
       title: dr.title.trim(),
       why: dr.why.trim(),
       meaning: dr.meaning.trim(),
-      difficulty: dr.difficulty,
+      difficulty: dr.difficulty || "hard",
       year: Number(dr.quarter.slice(0, 4)),
       archived: false,
       created: today(),
@@ -276,6 +276,7 @@ export function addHabitToRisk(
   quarter: string,
   riskId: string,
   name: string,
+  small: string,
 ): boolean {
   let ok = true;
   update((d) => {
@@ -283,7 +284,13 @@ export function addHabitToRisk(
       ok = false;
       return;
     }
-    const h: Habit = { id: newId(), name: name.trim(), small: "", active: true, created: today() };
+    const h: Habit = {
+      id: newId(),
+      name: name.trim(),
+      small: small.trim(),
+      active: true,
+      created: today(),
+    };
     d.habits.push(h);
     d.goals
       .find((g) => g.id === goalId)

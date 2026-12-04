@@ -1,14 +1,15 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check } from "lucide-react";
+import { Check, Leaf } from "lucide-react";
 
 import { BreatheDialog } from "@/components/app/breathe";
 import { DayRing, Panel } from "@/components/app/bits";
 import { Rhythm } from "@/components/app/rhythm";
 import { Loading, Shell } from "@/components/app/shell";
 import { Button } from "@/components/ui/button";
-import { dayStats, focusQuarter, isDone } from "@/lib/stats";
+import { dayStats, focusQuarter, isDone, weekReport } from "@/lib/stats";
 import { activeGoals, activeHabits, toggleHabit, useApp, type AppState } from "@/lib/store";
-import { addDays, quarterLabel, quarterOf, today, weekStart } from "@/lib/time";
+import { addDays, quarterLabel, quarterOf, today } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -36,7 +37,10 @@ function Today({ s }: { s: AppState }) {
   const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const q = focusQuarter(goals, quarterOf(t));
   const risks = goals.reduce((n, g) => n + (g.plans[q]?.risks.length ?? 0), 0);
-  const reviewed = Boolean(s.weeks[weekStart(t)]?.commit || s.weeks[weekStart(t)]?.change);
+  const [down, setDown] = useState(false);
+  const week = weekReport(s, t, 7);
+  const weekKept = week.reduce((n, w) => n + w.kept, 0);
+  const weekChances = week.reduce((n, w) => n + w.days.filter((d) => d.state !== "none").length, 0);
 
   return (
     <div className="space-y-14">
@@ -81,6 +85,27 @@ function Today({ s }: { s: AppState }) {
             </h2>
             <BreatheDialog />
           </div>
+          <div
+            className={cn(
+              "mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4 transition-colors",
+              down ? "bg-secondary" : "bg-secondary/50",
+            )}
+          >
+            <p className="max-w-md text-[0.95rem]">
+              {down
+                ? "Small counts. Doing the tiny version is still keeping the habit."
+                : "Feeling low today? Switch to the tiny version of each habit."}
+            </p>
+            <Button
+              variant={down ? "default" : "secondary"}
+              aria-pressed={down}
+              onClick={() => setDown(!down)}
+              className="gap-2 rounded-full"
+            >
+              <Leaf aria-hidden="true" />
+              {down ? "Back to full habits" : "I’m down today"}
+            </Button>
+          </div>
           {habits.length === 0 ? (
             <p className="text-muted-foreground">
               No habits yet.{" "}
@@ -104,8 +129,8 @@ function Today({ s }: { s: AppState }) {
                   >
                     <button
                       type="button"
-                      aria-pressed={st === "done"}
-                      onClick={() => toggleHabit(h.id, t, "done")}
+                      aria-pressed={down && h.small ? st === "small" : st === "done"}
+                      onClick={() => toggleHabit(h.id, t, down && h.small ? "small" : "done")}
                       className="flex min-w-0 flex-1 items-center gap-4 rounded-2xl p-4 text-left"
                     >
                       <span
@@ -120,8 +145,23 @@ function Today({ s }: { s: AppState }) {
                         {st && <Check className="size-5" />}
                       </span>
                       <span className="min-w-0">
-                        <span className="block font-medium">{h.name}</span>
-                        {st === "small" && (
+                        <span className="block font-medium">
+                          {down && h.small ? h.small : h.name}
+                        </span>
+                        {down && h.small && (
+                          <span className="block text-sm text-muted-foreground">
+                            Tiny version of: {h.name}
+                          </span>
+                        )}
+                        {down && !h.small && (
+                          <Link
+                            to="/habits"
+                            className="block text-sm text-primary underline underline-offset-4"
+                          >
+                            Add what you’ll do when you’re down
+                          </Link>
+                        )}
+                        {!down && st === "small" && (
                           <span className="block text-sm text-muted-foreground">
                             Small version counted
                           </span>
@@ -133,7 +173,7 @@ function Today({ s }: { s: AppState }) {
                         )}
                       </span>
                     </button>
-                    {h.small && st !== "done" && (
+                    {!down && h.small && st !== "done" && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -141,7 +181,7 @@ function Today({ s }: { s: AppState }) {
                         onClick={() => toggleHabit(h.id, t, "small")}
                         className="mr-3 h-auto shrink-0 whitespace-normal py-2 text-left text-muted-foreground hover:text-foreground"
                       >
-                        {st === "small" ? "Undo small version" : "Small version"}
+                        {st === "small" ? "Undo tiny version" : `Tiny: ${h.small}`}
                       </Button>
                     )}
                   </li>
@@ -178,7 +218,9 @@ function Today({ s }: { s: AppState }) {
               },
               {
                 name: "Week",
-                line: reviewed ? "This week’s review is written" : "Review waits for Sunday",
+                line: weekChances
+                  ? `${weekKept} of ${weekChances} habit-days kept in the last 7`
+                  : "Your week fills in as you go",
               },
               {
                 name: "Day",

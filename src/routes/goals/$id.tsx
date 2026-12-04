@@ -312,6 +312,7 @@ function RiskRow({
   onNote: (t: string) => void;
 }) {
   const [t, setT] = useState("");
+  const [sm, setSm] = useState("");
   const risk = goal.plans[q]?.risks.find((r) => r.id === riskId);
   if (!risk) return null;
   const habits = activeHabits(s);
@@ -319,8 +320,8 @@ function RiskRow({
   const reusable = habits.filter((h) => !risk.habitIds.includes(h.id));
 
   const add = () => {
-    if (!t.trim()) return;
-    if (!addHabitToRisk(goal.id, q, riskId, t)) {
+    if (!t.trim() || !sm.trim()) return;
+    if (!addHabitToRisk(goal.id, q, riskId, t, sm)) {
       onNote(
         `You’re tracking ${MAX_HABITS} habits. Reuse one you already have, or stop one on the Habits page.`,
       );
@@ -328,6 +329,7 @@ function RiskRow({
     }
     onNote("");
     setT("");
+    setSm("");
   };
 
   return (
@@ -388,16 +390,28 @@ function RiskRow({
           ))}
         </ul>
       )}
-      <div className="flex gap-3">
+      <div className="space-y-3">
         <Input
           value={t}
           aria-label={`New habit for: ${risk.text}`}
           placeholder="I will walk for 20 minutes"
           className={fieldClass + " h-12"}
           onChange={(e) => setT(e.target.value)}
+        />
+        <Input
+          value={sm}
+          aria-label={`When you’re down, for the new habit on: ${risk.text}`}
+          placeholder="When I’m down, I will… (a tiny version)"
+          className={fieldClass + " h-12"}
+          onChange={(e) => setSm(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
         />
-        <Button variant="secondary" onClick={add} className="h-12 rounded-xl px-6">
+        <Button
+          variant="secondary"
+          onClick={add}
+          disabled={!t.trim() || !sm.trim()}
+          className="h-12 rounded-xl px-6"
+        >
           Add habit
         </Button>
       </div>

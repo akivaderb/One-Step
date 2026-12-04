@@ -8,18 +8,24 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { dayPercent, focusQuarter, habitsForGoal, keptInQuarter, weeklySeries } from "@/lib/stats";
+import {
+  dayPercent,
+  focusQuarter,
+  habitsForGoal,
+  keptInQuarter,
+  toughestWeekday,
+  weekReport,
+  weeklySeries,
+} from "@/lib/stats";
 import {
   activeGoals,
   ensurePlan,
-  update,
   updateGoal,
   useApp,
   type AppState,
   type Decision,
   type Goal,
   type Status,
-  type WeekReview,
 } from "@/lib/store";
 import {
   lastDays,
@@ -30,7 +36,6 @@ import {
   quartersOfYear,
   shortDay,
   today,
-  weekStart,
 } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
@@ -86,18 +91,8 @@ function ReviewPage() {
 
 function Week({ s }: { s: AppState }) {
   const t = today();
-  const wk = weekStart(t);
-  const review: WeekReview = s.weeks[wk] ?? { commit: "", slipped: "", change: "" };
   const days = lastDays(7).map((d) => ({ date: d, label: shortDay(d), pct: dayPercent(s, d) }));
   const weeks = weeklySeries(s, 8);
-  const set = (k: keyof WeekReview, v: string) =>
-    update(
-      (d) =>
-        void (d.weeks[wk] = {
-          ...(d.weeks[wk] ?? { commit: "", slipped: "", change: "" }),
-          [k]: v,
-        }),
-    );
   const hasData = s.habits.some((h) => h.active);
 
   return (
@@ -129,35 +124,132 @@ function Week({ s }: { s: AppState }) {
         </p>
       )}
 
-      <section aria-labelledby="sunday" className="max-w-2xl">
-        <h2 id="sunday" className="font-display text-3xl font-semibold">
-          Sunday review
-        </h2>
-        <p className="mt-1 text-muted-foreground">Fifteen minutes. Write it down.</p>
-        <div className="mt-8 space-y-7">
-          {(
-            [
-              ["commit", "What did I commit to?"],
-              ["slipped", "What slipped more than once?"],
-              ["change", "What would I change?"],
-            ] as const
-          ).map(([k, label]) => (
-            <div key={k} className="space-y-2">
-              <label htmlFor={k} className="text-base font-medium">
-                {label}
-              </label>
-              <Textarea
-                id={k}
-                rows={3}
-                className={fieldClass}
-                value={review[k]}
-                onChange={(e) => set(k, e.target.value)}
-              />
-            </div>
-          ))}
-        </div>
-      </section>
+      {hasData && <WeekReport s={s} />}
     </div>
+  );
+}
+
+const DAY_NAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** The Sunday review, read from what you logged: nothing to write. */
+function WeekReport({ s }: { s: AppState }) {
+  const t = today();
+  const rows = weekReport(s, t, 7);
+  const chances = rows.reduce((n, r) => n + r.days.filter((d) => d.state !== "none").length, 0);
+  const kept = rows.reduce((n, r) => n + r.kept, 0);
+  const tiny = rows.reduce((n, r) => n + r.smallDays, 0);
+  const tough = toughestWeekday(s, t, 8);
+  const slipped = rows.filter((r) => r.skipped.length >= 2);
+
+  return (
+    <section aria-labelledby="report" className="max-w-3xl">
+      <h2 id="report" className="font-display text-3xl font-semibold">
+        Your week
+      </h2>
+      <p className="mt-1 text-muted-foreground">
+        Read from what you logged. There is nothing to write.
+      </p>
+
+      <dl className="mt-8 grid gap-6 sm:grid-cols-3">
+        <div>
+          <dt className="text-sm text-muted-foreground">Kept</dt>
+          <dd className="font-display text-4xl font-semibold">
+            {kept}
+            <span className="text-2xl text-muted-foreground"> of {chances}</span>
+          </dd>
+        </div>
+        <div>
+          <dt className="text-sm text-muted-foreground">Tiny versions on down days</dt>
+          <dd className="font-display text-4xl font-semibold">{tiny}</dd>
+        </div>
+        <div>
+          <dt className="text-sm text-muted-foreground">Hardest day for you</dt>
+          <dd className="font-display text-4xl font-semibold">
+            {tough ? DAY_NAME[tough.day] : "No pattern yet"}
+          </dd>
+        </div>
+      </dl>
+
+      <ul className="mt-10 divide-y divide-border border-y border-border">
+        {rows.map((r) => (
+          <li key={r.habit.id} className="grid gap-4 py-6 md:grid-cols-[1fr_auto] md:items-center">
+            <div>
+              <h3 className="font-display text-2xl font-semibold leading-tight">{r.habit.name}</h3>
+              <p className="mt-1 text-muted-foreground">
+                {r.kept} of {r.days.filter((d) => d.state !== "none").length} days
+                {r.smallDays > 0 && ` · ${r.smallDays} tiny`}
+              </p>
+              {r.skipped.length > 0 && (
+                <p className="mt-2 text-sm">
+                  Skipped {r.skipped.map((d) => shortDay(d)).join(", ")}.
+                  {r.missedTwice &&
+                    " Two in a row happened. That’s the pattern to catch early, and the next day is the restart."}
+                </p>
+              )}
+              {r.skipped.length === 0 && r.kept > 0 && (
+                <p className="mt-2 text-sm">Nothing skipped.</p>
+              )}
+            </div>
+            <ol className="flex gap-2" aria-label={`${r.habit.name}, last 7 days`}>
+              {r.days.map((d) => (
+                <li key={d.date} className="flex flex-col items-center gap-1.5">
+                  <span
+                    className={cn(
+                      "grid size-7 place-items-center rounded-full",
+                      d.state === "done" && "bg-primary",
+                      d.state === "small" && "border-2 border-primary bg-secondary",
+                      d.state === "skipped" && "bg-sand",
+                      d.state === "open" && "border border-dashed border-primary/50",
+                      d.state === "none" && "opacity-0",
+                    )}
+                  >
+                    {d.state === "small" && <span className="size-2 rounded-full bg-primary" />}
+                    <span className="sr-only">
+                      {shortDay(d.date)}:{" "}
+                      {
+                        {
+                          done: "kept",
+                          small: "tiny version",
+                          skipped: "skipped",
+                          open: "today",
+                          none: "not started",
+                        }[d.state]
+                      }
+                    </span>
+                  </span>
+                  <span aria-hidden="true" className="text-xs text-muted-foreground">
+                    {shortDay(d.date).slice(0, 2)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-10 rounded-3xl bg-secondary/60 p-6 md:p-8">
+        <h3 className="font-display text-2xl font-semibold">For next week</h3>
+        <ul className="mt-3 space-y-2 text-[1.0625rem]">
+          {slipped.length > 0 ? (
+            slipped.map((r) => (
+              <li key={r.habit.id}>
+                <strong className="font-medium">{r.habit.name}</strong> slipped {r.skipped.length}{" "}
+                times. On those days the tiny version is enough:{" "}
+                <em className="not-italic text-muted-foreground">{r.habit.small}</em>
+              </li>
+            ))
+          ) : (
+            <li>Nothing slipped more than once. Keep the same plan.</li>
+          )}
+          {tough && (
+            <li>
+              {DAY_NAME[tough.day]} is where habits slip most ({tough.missed} of {tough.chances}{" "}
+              over recent weeks). Decide now to use the tiny versions that day.
+            </li>
+          )}
+        </ul>
+      </div>
+    </section>
   );
 }
 

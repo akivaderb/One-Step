@@ -25,12 +25,15 @@ import {
   finishDraft,
   newId,
   patchDraft,
+  updateHabit,
   useApp,
   type AppState,
   type Draft,
   type Habit,
 } from "@/lib/store";
+import { goalPlaceholder, suggestHabits, suggestRisks, whyPrompt } from "@/lib/suggest";
 import { nextQuarter, quarterLabel, quarterOf, today } from "@/lib/time";
+import { firstOpenStep, stepProblem } from "@/lib/validate";
 
 export const Route = createFileRoute("/goals/new")({
   validateSearch: (search: Record<string, unknown>): { step: number } => {
@@ -61,10 +64,10 @@ function NewGoalPage() {
   }, [ready, draft]);
 
   useEffect(() => {
-    if (ready && draft && step > 1 && !draft.title.trim() && !finishing.current) {
-      void navigate({ to: "/goals/new", search: { step: 1 }, replace: true });
-    }
-  }, [ready, draft, step, navigate]);
+    if (!ready || !draft || finishing.current) return;
+    const open = firstOpenStep(draft, [...activeHabits(s), ...draft.newHabits]);
+    if (step > open) void navigate({ to: "/goals/new", search: { step: open }, replace: true });
+  }, [ready, draft, s, step, navigate]);
 
   if (!ready || !draft) return <div className="min-h-screen" aria-busy="true" />;
   return <Wizard s={s} draft={draft} step={step} onFinishing={() => (finishing.current = true)} />;
@@ -88,11 +91,13 @@ function Wizard({
     void navigate({ to: "/goals/new", search: { step: n } });
   };
 
+  const pool = [...activeHabits(s), ...draft.newHabits];
   const next = () => {
-    if (step === 1 && !draft.title.trim()) return setNote("Write what you want first.");
-    if (step === 4 && draft.risks.length === 0)
-      return setNote("Name at least one thing that could get in the way.");
+    const problem = step < 6 ? stepProblem(step, draft, pool) : null;
+    if (problem) return setNote(problem);
     if (step === 6) {
+      const open = firstOpenStep(draft, pool);
+      if (open < 6) return go(open);
       if (activeGoals(s).length >= MAX_GOALS) {
         return setNote(`You already have ${MAX_GOALS} goals. Let one go first, then come back.`);
       }
@@ -117,7 +122,7 @@ function Wizard({
     ],
     [
       "What will you do about it?",
-      "A habit is something you will or won’t do. Give each reason at least one.",
+      "A habit is something you will or won’t do. Give each reason at least one, and a small version for the days you’re down.",
     ],
     ["Ready to begin", "One last look at what you’ve built."],
   ] as const;
@@ -149,6 +154,9 @@ function Wizard({
             {title}
           </h1>
           <p className="mt-3 max-w-lg text-lg text-muted-foreground">{lead}</p>
+          {step < 6 && (
+            <p className="mt-2 text-sm text-muted-foreground">Every field is required.</p>
+          )}
 
           <div className="mt-10 space-y-8">
             {step === 1 && <StepGoal draft={draft} />}
@@ -255,7 +263,7 @@ function StepGoal({ draft }: { draft: Draft }) {
           id="goal"
           rows={3}
           value={draft.title}
-          placeholder="Run a half marathon in under two hours"
+          placeholder={goalPlaceholder(draft.category)}
           className={fieldClass}
           onChange={(e) => patchDraft({ title: e.target.value })}
         />
@@ -267,15 +275,23 @@ function StepGoal({ draft }: { draft: Draft }) {
           label="Difficulty"
           onChange={(difficulty) => patchDraft({ difficulty })}
         />
-        <p className="pt-1 text-sm text-muted-foreground">{DIFFICULTY_HINT[draft.difficulty]}</p>
+        {draft.difficulty && (
+          <p className="pt-1 text-sm text-muted-foreground">{DIFFICULTY_HINT[draft.difficulty]}</p>
+        )}
       </Field>
     </>
   );
 }
 
 function StepWhy({ draft }: { draft: Draft }) {
+  const quoted = draft.title.trim().replace(/[.!?]+$/, "");
   return (
     <>
+      {quoted && (
+        <p className="rounded-2xl bg-secondary/60 px-5 py-4 font-display text-2xl leading-snug">
+          “{quoted}”
+        </p>
+      )}
       <Field
         label="Why do you want it?"
         htmlFor="why"
@@ -285,6 +301,7 @@ function StepWhy({ draft }: { draft: Draft }) {
           id="why"
           rows={4}
           value={draft.why}
+          placeholder={whyPrompt(draft.title)}
           className={fieldClass}
           onChange={(e) => patchDraft({ why: e.target.value })}
         />
@@ -339,14 +356,48 @@ function StepQuarter({ draft }: { draft: Draft }) {
   );
 }
 
+function Ideas({
+  label,
+  items,
+  onPick,
+}: {
+  label: string;
+  items: string[];
+  onPick: (i: number) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <ul className="flex flex-wrap gap-2">
+        {items.map((t, i) => (
+          <li key={t}>
+            <button
+              type="button"
+              onClick={() => onPick(i)}
+              className="rounded-full border border-dashed border-primary/40 bg-card px-4 py-2 text-left text-[0.95rem] transition-colors hover:bg-secondary"
+            >
+              + {t}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function StepRisks({ draft }: { draft: Draft }) {
   const [text, setText] = useState("");
-  const add = () => {
-    const t = text.trim();
+  const addText = (value: string) => {
+    const t = value.trim();
     if (!t) return;
     patchDraft({ risks: [...draft.risks, { id: newId(), text: t, habitIds: [] }] });
+  };
+  const add = () => {
+    addText(text);
     setText("");
   };
+  const ideas = suggestRisks(draft);
   return (
     <>
       <div className="flex gap-3">
@@ -362,6 +413,11 @@ function StepRisks({ draft }: { draft: Draft }) {
           Add
         </Button>
       </div>
+      <Ideas
+        label={`Ideas based on “${draft.title.trim().slice(0, 48)}${draft.title.trim().length > 48 ? "…" : ""}”. Tap to add, or write your own.`}
+        items={ideas}
+        onPick={(i) => ideas[i] && addText(ideas[i])}
+      />
       {draft.risks.length > 0 && (
         <ul className="divide-y divide-border border-y border-border">
           {draft.risks.map((r) => (
@@ -386,6 +442,7 @@ function StepRisks({ draft }: { draft: Draft }) {
 
 function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
   const [text, setText] = useState<Record<string, string>>({});
+  const [small, setSmall] = useState<Record<string, string>>({});
   const [full, setFull] = useState(false);
   const pool: Habit[] = [...activeHabits(s), ...draft.newHabits];
   const nameOf = (id: string) => pool.find((h) => h.id === id)?.name ?? "";
@@ -395,11 +452,20 @@ function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
       risks: draft.risks.map((r) => (r.id === riskId ? { ...r, habitIds: fn(r.habitIds) } : r)),
     });
 
+  const setSmallOf = (h: Habit, value: string) => {
+    if (draft.newHabits.some((x) => x.id === h.id))
+      patchDraft({
+        newHabits: draft.newHabits.map((x) => (x.id === h.id ? { ...x, small: value } : x)),
+      });
+    else updateHabit(h.id, (x) => void (x.small = value));
+  };
+
   const add = (riskId: string) => {
     const t = (text[riskId] ?? "").trim();
-    if (!t) return;
+    const sm = (small[riskId] ?? "").trim();
+    if (!t || !sm) return;
     if (pool.length >= MAX_HABITS) return setFull(true);
-    const h: Habit = { id: newId(), name: t, small: "", active: true, created: today() };
+    const h: Habit = { id: newId(), name: t, small: sm, active: true, created: today() };
     patchDraft({
       newHabits: [...draft.newHabits, h],
       risks: draft.risks.map((r) =>
@@ -407,6 +473,7 @@ function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
       ),
     });
     setText({ ...text, [riskId]: "" });
+    setSmall({ ...small, [riskId]: "" });
   };
 
   return (
@@ -419,40 +486,72 @@ function StepHabits({ s, draft }: { s: AppState; draft: Draft }) {
       )}
       {draft.risks.map((r) => {
         const reusable = pool.filter((h) => !r.habitIds.includes(h.id));
+        const ideas = suggestHabits(r.text + " " + draft.title, r.habitIds.map(nameOf));
+        const linked = r.habitIds
+          .map((id) => pool.find((h) => h.id === id))
+          .filter((h): h is Habit => Boolean(h));
         return (
           <section key={r.id} className="space-y-4 border-t border-border pt-6">
             <h2 className="font-display text-2xl font-semibold">{r.text}</h2>
-            {r.habitIds.length > 0 && (
-              <ul className="flex flex-wrap gap-2">
-                {r.habitIds.map((id) => (
-                  <li
-                    key={id}
-                    className="inline-flex items-center gap-1 rounded-full bg-secondary py-1.5 pl-4 pr-2 text-secondary-foreground"
-                  >
-                    {nameOf(id)}
-                    <button
-                      type="button"
-                      aria-label={`Remove habit: ${nameOf(id)}`}
-                      className="grid size-6 place-items-center rounded-full hover:bg-background/60"
-                      onClick={() => setRisk(r.id, (ids) => ids.filter((x) => x !== id))}
-                    >
-                      <X className="size-3.5" aria-hidden="true" />
-                    </button>
+            {linked.length > 0 && (
+              <ul className="space-y-3">
+                {linked.map((h) => (
+                  <li key={h.id} className="rounded-2xl bg-secondary/60 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium">{h.name}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove habit: ${h.name}`}
+                        className="grid size-7 shrink-0 place-items-center rounded-full hover:bg-background/60"
+                        onClick={() => setRisk(r.id, (ids) => ids.filter((x) => x !== h.id))}
+                      >
+                        <X className="size-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                    {h.small.trim() ? (
+                      <p className="mt-1 text-sm text-muted-foreground">When I’m down: {h.small}</p>
+                    ) : (
+                      <Input
+                        value={h.small}
+                        aria-label={`When you’re down, for: ${h.name}`}
+                        placeholder="When I’m down, I will…"
+                        className={fieldClass + " mt-3 h-11 bg-card"}
+                        onChange={(e) => setSmallOf(h, e.target.value)}
+                      />
+                    )}
                   </li>
                 ))}
               </ul>
             )}
-            <div className="flex gap-3">
+            <Ideas
+              label="Ideas for this reason. Tap one to fill it in, then change it however you like."
+              items={ideas.map((i) => i.name)}
+              onPick={(i) => {
+                const idea = ideas[i];
+                if (!idea) return;
+                setText({ ...text, [r.id]: idea.name });
+                setSmall({ ...small, [r.id]: idea.small });
+              }}
+            />
+            <div className="space-y-3">
               <Input
                 value={text[r.id] ?? ""}
                 aria-label={`New habit for: ${r.text}`}
                 placeholder="I will walk for 20 minutes"
                 className={fieldClass + " h-12"}
                 onChange={(e) => setText({ ...text, [r.id]: e.target.value })}
+              />
+              <Input
+                value={small[r.id] ?? ""}
+                aria-label={`When you’re down, for the new habit on: ${r.text}`}
+                placeholder="When I’m down, I will… (a version so small it’s easy)"
+                className={fieldClass + " h-12"}
+                onChange={(e) => setSmall({ ...small, [r.id]: e.target.value })}
                 onKeyDown={(e) => e.key === "Enter" && add(r.id)}
               />
               <Button
                 variant="secondary"
+                disabled={!(text[r.id] ?? "").trim() || !(small[r.id] ?? "").trim()}
                 onClick={() => add(r.id)}
                 className="h-12 rounded-xl px-6"
               >
@@ -504,14 +603,19 @@ function StepBegin({ s, draft }: { s: AppState; draft: Draft }) {
             <p className="text-sm text-muted-foreground">
               If {r.text.charAt(0).toLowerCase() + r.text.slice(1)}
             </p>
-            <p>
-              {r.habitIds.length
-                ? r.habitIds
-                    .map((id) => pool.find((h) => h.id === id)?.name)
-                    .filter(Boolean)
-                    .join(", ")
-                : "No habit yet. You can add one later."}
-            </p>
+            <ul className="mt-1 space-y-1">
+              {r.habitIds
+                .map((id) => pool.find((h) => h.id === id))
+                .filter((h): h is Habit => Boolean(h))
+                .map((h) => (
+                  <li key={h.id}>
+                    {h.name}
+                    <span className="block text-sm text-muted-foreground">
+                      When I’m down: {h.small}
+                    </span>
+                  </li>
+                ))}
+            </ul>
           </li>
         ))}
       </ul>

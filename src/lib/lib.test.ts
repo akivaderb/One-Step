@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { dayPercent, habitsForGoal, weeklySeries } from "./stats";
+import { dayPercent, habitsForGoal, toughestWeekday, weekReport, weeklySeries } from "./stats";
+import { suggestHabits, suggestRisks } from "./suggest";
+import { firstOpenStep, stepProblem } from "./validate";
 import {
   MAX_HABITS,
   addHabit,
@@ -93,9 +95,9 @@ describe("store and stats", () => {
     ensureDraft();
     patchDraft({ title: "g", quarter: "2027-Q1", risks: [{ id: "r1", text: "x", habitIds: [] }] });
     const id = finishDraft() as string;
-    expect(addHabitToRisk(id, "2027-Q1", "r1", "I will walk")).toBe(true);
+    expect(addHabitToRisk(id, "2027-Q1", "r1", "I will walk", "5 minutes")).toBe(true);
     for (let i = 0; i < MAX_HABITS - 1; i++) addHabit(`h${i}`);
-    expect(addHabitToRisk(id, "2027-Q1", "r1", "extra")).toBe(false);
+    expect(addHabitToRisk(id, "2027-Q1", "r1", "extra", "tiny")).toBe(false);
   });
 
   it("carries risks forward into a new quarter plan", () => {
@@ -129,5 +131,97 @@ describe("store and stats", () => {
 
   it("builds eight weekly points", () => {
     expect(weeklySeries(snap(), 8, "2026-12-03")).toHaveLength(8);
+  });
+});
+
+describe("weekly report from data", () => {
+  it("reads skipped days, small days and the never-miss-twice pattern from the log", () => {
+    const end = "2027-02-10";
+    const h = {
+      id: "h1",
+      name: "I will sleep 8 hours",
+      small: "In bed by 11",
+      active: true,
+      created: "2027-01-01",
+    };
+    const state: store.AppState = {
+      goals: [],
+      habits: [h],
+      log: {
+        "2027-02-04": { h1: "done" },
+        "2027-02-05": { h1: "small" },
+        "2027-02-08": { h1: "done" },
+        "2027-02-09": { h1: "done" },
+      },
+      weeks: {},
+      draft: null,
+    };
+    const r = weekReport(state, end, 7)[0]!;
+    expect(r.days.map((d) => d.state)).toEqual([
+      "done",
+      "small",
+      "skipped",
+      "skipped",
+      "done",
+      "done",
+      "open",
+    ]);
+    expect(r.kept).toBe(4);
+    expect(r.smallDays).toBe(1);
+    expect(r.missedTwice).toBe(true);
+    expect(r.skipped).toEqual(["2027-02-06", "2027-02-07"]);
+    expect(toughestWeekday(state, end, 8)).toBeNull();
+  });
+});
+
+describe("wizard rules and suggestions", () => {
+  const base = blankDraft();
+  it("blocks every step until its fields are filled", () => {
+    expect(stepProblem(1, base, [])).toMatch(/category/i);
+    const d = {
+      ...base,
+      category: "business" as const,
+      title: "Launch Freigh",
+      difficulty: "hard" as const,
+    };
+    expect(stepProblem(1, d, [])).toBeNull();
+    expect(stepProblem(2, d, [])).toMatch(/why/i);
+    expect(firstOpenStep(d, [])).toBe(2);
+  });
+  it("needs a habit and a small version for every risk", () => {
+    const hb = {
+      id: "h",
+      name: "I will sleep 8 hours",
+      small: "",
+      active: true,
+      created: "2027-01-01",
+    };
+    const d = {
+      ...base,
+      risks: [{ id: "r", text: "I’m tired", habitIds: ["h"] }],
+      newHabits: [hb],
+    };
+    expect(stepProblem(5, d, [hb])).toMatch(/small version/i);
+    expect(stepProblem(5, d, [{ ...hb, small: "In bed by 11" }])).toBeNull();
+    expect(stepProblem(5, { ...d, risks: [{ id: "r", text: "x", habitIds: [] }] }, [])).toMatch(
+      /at least one habit/i,
+    );
+  });
+  it("tailors ideas to what was written", () => {
+    const run = suggestRisks({
+      ...base,
+      category: "personal",
+      title: "Run a half marathon",
+      risks: [],
+    });
+    expect(run.join(" ")).toMatch(/tired|weather|injured/i);
+    const money = suggestRisks({
+      ...base,
+      category: "business",
+      title: "Save $20,000 for inventory",
+      risks: [],
+    });
+    expect(money.join(" ")).toMatch(/spend|bill/i);
+    expect(suggestHabits("I’m too tired after work")[0]!.name).toMatch(/sleep/i);
   });
 });

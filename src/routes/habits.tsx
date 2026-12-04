@@ -40,7 +40,7 @@ function Habits({ s }: { s: AppState }) {
   const [small, setSmall] = useState("");
 
   const add = () => {
-    if (!name.trim() || full) return;
+    if (!name.trim() || !small.trim() || full) return;
     addHabit(name, small);
     setName("");
     setSmall("");
@@ -74,13 +74,17 @@ function Habits({ s }: { s: AppState }) {
           />
           <Input
             value={small}
-            aria-label="Small version, optional"
-            placeholder="Small version for hard days (optional)"
+            aria-label="When you’re down"
+            placeholder="When I’m down, I will… (a tiny version)"
             className={fieldClass + " h-12"}
             onChange={(e) => setSmall(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && add()}
           />
-          <Button onClick={add} className="h-12 rounded-xl px-6">
+          <Button
+            onClick={add}
+            disabled={!name.trim() || !small.trim()}
+            className="h-12 rounded-xl px-6"
+          >
             Add habit
           </Button>
         </div>
@@ -139,18 +143,27 @@ function HabitRow({ s, h }: { s: AppState; h: Habit }) {
             <Input
               aria-label="Small version"
               value={h.small}
-              placeholder="Small version for hard days"
+              placeholder="When I’m down, I will…"
               className={fieldClass + " h-11"}
               onChange={(e) => updateHabit(h.id, (x) => void (x.small = e.target.value))}
             />
-            <Button variant="secondary" size="sm" onClick={() => setEditing(false)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!h.name.trim() || !h.small.trim()}
+              onClick={() => setEditing(false)}
+            >
               Done
             </Button>
           </div>
         ) : (
           <>
             <h2 className="font-display text-3xl font-semibold leading-tight">{h.name}</h2>
-            {h.small && <p className="mt-1 text-muted-foreground">Small version: {h.small}</p>}
+            <p className="mt-1 text-muted-foreground">
+              {h.small.trim()
+                ? `When I’m down: ${h.small}`
+                : "No small version yet. Edit to add one."}
+            </p>
             <p className="mt-3 text-sm text-muted-foreground">
               {covers.length
                 ? "Protects: " + covers.map((c) => `${c.risk} (${c.goal.title})`).join("; ")
