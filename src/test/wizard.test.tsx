@@ -71,9 +71,12 @@ describe("Down days continuation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(navigate).toHaveBeenCalledWith({ to: "/goals/new", search: { step: 7 } });
     // The mocked router never changes the step, like a navigation that silently failed.
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Continue didn’t go through"), {
-      timeout: 2000,
-    });
+    await waitFor(
+      () => expect(screen.getByRole("alert")).toHaveTextContent("Continue didn’t go through"),
+      {
+        timeout: 2000,
+      },
+    );
   });
 
   it("reports the missing answer on every blocked click", () => {

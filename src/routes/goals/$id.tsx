@@ -346,7 +346,12 @@ function AddRisk({ onAdd }: { onAdd: (t: string) => void }) {
         onChange={(e) => setT(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && add()}
       />
-      <Button variant="secondary" onClick={add} className="h-12 rounded-xl px-6">
+      <Button
+        variant="secondary"
+        onClick={add}
+        disabled={!t.trim()}
+        className="h-12 rounded-xl px-6"
+      >
         Add
       </Button>
     </div>

@@ -204,6 +204,7 @@ function Wizard({
       onFinishing();
       const id = finishDraft();
       if (id) void navigate({ to: "/goals/$id", params: { id } });
+      else setNote("Couldn’t save this goal. Reload the page and try again.");
       return;
     }
     go(step + 1);
@@ -488,7 +489,12 @@ function StepRisks({ draft }: { draft: Draft }) {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
         />
-        <Button variant="secondary" onClick={add} className="h-12 rounded-xl px-6">
+        <Button
+          variant="secondary"
+          onClick={add}
+          disabled={!text.trim()}
+          className="h-12 rounded-xl px-6"
+        >
           Add
         </Button>
       </div>
