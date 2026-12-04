@@ -77,6 +77,20 @@ function NewGoalPage() {
   }, [ready, draft, s, step, navigate]);
 
   if (!ready || !draft) return <div className="min-h-screen" aria-busy="true" />;
+  if (activeGoals(s).length >= MAX_GOALS && !finishing.current) {
+    return (
+      <div className="mx-auto max-w-xl px-5 pt-24 text-center">
+        <h1 className="font-display text-4xl font-semibold">You have {MAX_GOALS} goals</h1>
+        <p className="mt-4 text-lg text-muted-foreground">
+          That is the most One Step holds, so each one gets real attention. Delete or let one go,
+          then come back.
+        </p>
+        <Button asChild className="mt-8 h-12 rounded-full px-8 text-base">
+          <Link to="/goals">See your goals</Link>
+        </Button>
+      </div>
+    );
+  }
   return <Wizard s={s} draft={draft} step={step} onFinishing={() => (finishing.current = true)} />;
 }
 
